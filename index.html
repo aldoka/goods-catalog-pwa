@@ -10,6 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="DF Каталог">
+<meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -418,6 +419,8 @@
     <div class="sh-body help">
       <p>Экспорт сохранит <b>текущее состояние каталога</b> (база + все ваши локальные правки) в файл <b>data.js</b>. Замените им файл на хостинге — и обновление увидят все устройства.</p>
       <p style="display:flex; align-items:center; gap:8px"><input type="checkbox" id="expClean" style="width:18px;height:18px;accent-color:var(--gold)"> <span>После экспорта очистить локальные правки (рекомендуется, если уже загрузили файл на хостинг)</span></p>
+      <p style="margin-top:6px"><button class="btn small" id="btnExpSingle">Собрать копию одним файлом</button></p>
+      <p style="font-size:12.5px; color:var(--muted); margin-top:-2px">Автономный HTML: данные и все фото встроены в один файл. Скиньте его в Telegram или на почту — откроется в любом браузере без интернета и без хостинга.</p>
     </div>
     <div class="sh-foot">
       <button class="btn small" id="btnExpShare">Поделиться файлом</button>
@@ -464,6 +467,18 @@
 </div>
 
 <div id="toast"></div>
+
+<!-- пароль-гейт: виден, пока catalog.enc не расшифрован -->
+<div id="gate" style="position:fixed; inset:0; z-index:9999; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:24px">
+  <div style="max-width:340px; width:100%; text-align:center">
+    <div style="font-size:44px; line-height:1; margin-bottom:12px">🔒</div>
+    <div id="gateMsg" style="font-weight:700; font-size:17px; margin-bottom:4px">Каталог защищён паролем</div>
+    <div style="color:var(--muted); font-size:13px; margin-bottom:18px">пароль даёт тот, кто передал вам ссылку</div>
+    <input id="gatePass" type="password" autocomplete="off" placeholder="Пароль" style="width:100%; text-align:center; margin-bottom:10px">
+    <button id="gateGo" style="width:100%; padding:12px; border-radius:12px; background:var(--gold); color:#1b1408; font-weight:700">Открыть каталог</button>
+    <div id="gateErr" class="hidden" style="color:var(--danger); font-size:13px; margin-top:12px"></div>
+  </div>
+</div>
 
 <script src="data.js"></script>
 <script>
@@ -963,6 +978,41 @@ function doExport(shareIt){
   closeModal('modalExport');
 }
 
+/* ================= экспорт одним файлом (автономный HTML) ================= */
+const blobToDataURI = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+async function buildSingleFile(){
+  if (!/^https?:$/.test(location.protocol)){
+    toast('Эта копия уже автономна — сборка «одним файлом» доступна на хостинге');
+    return;
+  }
+  toast('Собираю файл: встраиваю данные и фото…');
+  let html;
+  try { html = await (await fetch('index.html', {cache:'no-store'})).text(); }
+  catch(e){ toast('Не удалось прочитать index.html'); return; }
+  const items = [];
+  for (const p0 of catalog()){
+    const o = {...p0};
+    if (o.img && /^(https?:|img\/)/i.test(o.img)){
+      try { o.img = await blobToDataURI(await (await fetch(o.img)).blob()); } catch(e){ /* оставим ссылку */ }
+    }
+    items.push(o);
+  }
+  const dataScript = '<script>\n// Автономная сборка каталога ' + new Date().toISOString().slice(0,10) +
+    ' — данные и фото внутри одного файла.\n' +
+    'const CATEGORIES = ' + JSON.stringify(base.categories, null, 2) + ';\n\n' +
+    'const PRODUCTS = ' + JSON.stringify(items, null, 2) + ';\n<\/script>';
+  // </scr"+"ipt> нельзя писать целиком внутри скрипта — HTML-парсер оборвёт блок
+  const DATA_TAG = '<scr' + 'ipt src="data.js"></scr' + 'ipt>';
+  if (!html.includes(DATA_TAG)){ toast('Не нашёл место для данных в index.html'); return; }
+  html = html.replace(DATA_TAG, dataScript);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], {type: 'text/html'}));
+  a.download = 'duty-free-catalog.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Автономная копия собрана — смотрите «Загрузки» / «Файлы»');
+  closeModal('modalExport');
+}
+
 /* ================= сброс и служебное ================= */
 function resetLocal(){
   confirmAction('Убрать все локальные правки и вернуться к базовой версии data.js?', () => {
@@ -1096,6 +1146,7 @@ function wireEvents(){
   // экспорт
   $('#btnExpDown').addEventListener('click', () => doExport(false));
   $('#btnExpShare').addEventListener('click', () => doExport(true));
+  $('#btnExpSingle').addEventListener('click', () => buildSingleFile());
   // модалки: клик по подложке и крестик
   $$('.mwrap').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
   $$('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
@@ -1112,6 +1163,71 @@ function wireEvents(){
       t.replaceWith(d);
     }
   }, true);
+}
+
+/* ================= пароль-гейт (catalog.enc) ================= */
+const LS_PASS = 'dfc_pass_v1';
+function gateShow(on){ $('#gate').classList.toggle('hidden', !on); }
+function b64ToBytes(s){
+  s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s); const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function gateDecrypt(env, pass){
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2', salt:b64ToBytes(env.salt), iterations:env.it||250000, hash:'SHA-256'}, km, 256);
+  const key = await crypto.subtle.importKey('raw', bits, 'AES-GCM', false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64ToBytes(env.iv)}, key, b64ToBytes(env.ct));
+  return new TextDecoder().decode(pt);
+}
+function gateAsk(msg){
+  return new Promise(resolve => {
+    const inp = $('#gatePass');
+    $('#gateMsg').textContent = msg;
+    inp.value = '';
+    setTimeout(() => inp.focus(), 80);
+    $('#gateGo').onclick = () => resolve(inp.value);
+    inp.onkeydown = e => { if (e.key === 'Enter') resolve(inp.value); };
+  });
+}
+async function loadProtected(){
+  let env = null;
+  try {
+    const r = await fetch('catalog.enc', {cache: 'no-store'});
+    if (r.ok) env = await r.json();
+  } catch(e){ /* file:// или файла нет — работаем от data.js */ }
+  if (!env || !env.ct || !env.salt || !env.iv){ gateShow(false); return true; }
+  if (!(window.crypto && crypto.subtle)){
+    $('#gateMsg').textContent = 'Браузер не поддерживает шифрование';
+    const err = $('#gateErr');
+    err.textContent = 'Откройте каталог по адресу на хостинге (https://…), а не как локальный файл.';
+    err.classList.remove('hidden');
+    return false;
+  }
+  let plain = null;
+  const saved = LS.get(LS_PASS, null);
+  if (saved){
+    try { plain = await gateDecrypt(env, saved); } catch(e){ /* пароль сменился */ }
+  }
+  while (!plain){
+    const pass = await gateAsk('Каталог защищён паролем');
+    if (!pass) continue;
+    try {
+      plain = await gateDecrypt(env, pass);
+      LS.set(LS_PASS, pass);
+    } catch(e){
+      const err = $('#gateErr');
+      err.textContent = 'Неверный пароль — попробуйте ещё раз';
+      err.classList.remove('hidden');
+    }
+  }
+  gateShow(false);
+  const obj = JSON.parse(plain);
+  if (Array.isArray(obj.categories) && obj.categories.length) base.categories = obj.categories;
+  if (Array.isArray(obj.products) && obj.products.length) base.products = obj.products;
+  return true;
 }
 
 /* ================= инициализация ================= */
@@ -1137,7 +1253,13 @@ function init(){
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 }
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    if (await loadProtected()) init();
+  } catch(e){
+    document.body.innerHTML = '<div style="padding:40px;color:#e9e7e2;font-family:-apple-system,sans-serif">Ошибка загрузки каталога: ' + esc(String((e && e.message) || e)) + '</div>';
+  }
+});
 </script>
 </body>
 </html>

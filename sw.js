@@ -1,15 +1,16 @@
 /* Service Worker каталога Duty Free.
    Кэширует приложение целиком (включая фото) при первой установке —
    дальше каталог работает офлайн.
-   Обновления: data.js и index.html берутся из сети, когда сеть есть
+   Обновления: data.js, catalog.enc и index.html берутся из сети, когда сеть есть
    (офлайн — из кэша). Поэтому после замены файлов на хостинге
    достаточно один раз открыть каталог при интернете. */
-const VERSION = 'dfc-v1';
+const VERSION = 'dfc-v2';
 
 const SHELL = [
   './',
   './index.html',
   './data.js',
+  './catalog.enc',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -97,7 +98,7 @@ self.addEventListener('fetch', e => {
   try { url = new URL(req.url); } catch(err){ return; }
   if (url.origin !== self.location.origin) return; // внешние фото не перехватываем
   const isImg  = url.pathname.includes('/img/') || req.destination === 'image';
-  const isData = url.pathname.endsWith('/data.js');
+  const isData = url.pathname.endsWith('/data.js') || url.pathname.endsWith('/catalog.enc');
   const isNav  = req.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname === '/' || url.pathname.endsWith('/');
   if (isImg) e.respondWith(cacheFirst(req));
   else if (isData || isNav) e.respondWith(networkFirst(req));
