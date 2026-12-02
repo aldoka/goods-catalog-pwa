@@ -31,6 +31,7 @@ import catalog_snapshot as cs
 
 CONF_ORDER = {'low': 0, 'medium': 1, 'high': 2}
 HIGH, MIN_SCORE, MARGIN = 0.86, 0.60, 0.10      # порог сходства и отрыв от 2-го кандидата
+CODE_NAME_SIM = 0.60                             # совпал 7-значный артикул, но название похоже слабее — правка имени
 PRICE_RATIO = (0.4, 1.6)                        # цена вне этого диапазона к базовой — спор
 REMOVE_SHARE = 0.30                             # больше 30% удалений в категории — спор
 COVER_MATCH = 0.70                              # авто-покрытие: найдено ≥70% товаров категории
@@ -120,6 +121,12 @@ def ages(norm_name):
 def digits(v):
     s = re.sub(r'\D', '', str(v)) if v is not None else ''
     return s or None
+
+
+def code7(v):
+    """7-значный артикул (только цифры) или None — такие артикулы читает шаг v2 и хранит каталог."""
+    s = digits(v)
+    return s if s and len(s) == 7 else None
 
 
 def slugify(name):
@@ -220,6 +227,10 @@ def score_item(item, prod):
     notes = []
     code_i, code_p = digits(item.get('code')), digits(prod.get('code'))
     if code_i and code_p and code_i == code_p:
+        if code7(code_i):
+            # одинаковый 7-значный артикул — товар тот же независимо от названий (мелкая строка ценника
+            # и название в базе расходятся); заметное расхождение → правка имени, а не другой товар
+            return 1.0, ([] if sim >= CODE_NAME_SIM else ['code_name_conflict'])
         return (1.0, notes) if sim >= 0.3 else (sim, ['code_name_conflict'])
     s = sim
     if code_i and code_p and code_i != code_p:
@@ -412,11 +423,21 @@ def build_proposal(extracted, snap, date=None):
         for k in ('name', 'volume', 'country'):
             if fix.get(k) and fix[k] != prod.get(k):
                 changes[k] = fix[k]
+        # артикул совпал, а название заметно отличается — предложить имя с ценника/этикетки
+        if 'code_name_conflict' in a['notes'] and str(it.get('name') or '').strip() and \
+                str(it['name']).strip() != str(prod.get('name') or '').strip():
+            changes['name'] = str(it['name']).strip()
+            for g in gen:
+                if g.get('kind') == 'code_name_conflict':
+                    g['note'] = 'артикул %s совпадает, а название отличается: в базе «%s», на фото «%s» — предлагаем правку имени' % (
+                        code_i, prod.get('name'), it['name'])
         if fix.get('category') and fix['category'] != prod.get('category') and fix['category'] in cat_ids:
             changes['category'] = fix['category']
         o = emit(it, 'restore' if prod.get('deleted') else 'update', conf_it, gen, a['verdict'], prod)
         o.update(changes)
-        o['id'], o['name'] = tid, prod.get('name')
+        o['id'] = tid
+        if 'name' not in changes:                          # с правкой имени операция несёт новое имя
+            o['name'] = prod.get('name')
         if _num(base_price):
             o['old_price'] = base_price
         if not prod.get('deleted'):

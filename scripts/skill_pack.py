@@ -24,7 +24,8 @@ SRC = os.path.join(ROOT, '.zcode', 'skills', NAME)
 DST = os.path.join(ROOT, 'skill', NAME)
 DIST = os.path.join(ROOT, 'dist')
 SCRIPTS = ('catalog_common.py', 'catalog_snapshot.py', 'catalog_match.py', 'catalog_proposal.py',
-           'catalog_annotate.py', 'photo_tiles.py')
+           'catalog_annotate.py', 'photo_tiles.py', 'photo_crop.py', 'photo_exif.py', 'extracted_merge.py',
+           'photo_tags.py')
 UPLOAD_MD = u'''# Скилл «Обновление каталога по фото» — инструкция
 
 1. Этот архив — скилл в формате Agent Skills: папка с SKILL.md и вложенными файлами.

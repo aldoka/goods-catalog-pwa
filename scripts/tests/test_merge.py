@@ -1,0 +1,252 @@
+# -*- coding: utf-8 -*-
+"""Слияние результатов фото в extracted.json и его проверка (extracted_merge)."""
+import datetime
+import json
+
+import pytest
+from PIL import Image
+
+import catalog_match as cm
+import extracted_merge as em
+
+
+def item(name, price, photo, code=None, conf='high', volume='0.7 л', **extra):
+    o = {'name': name, 'volume': volume, 'price': price, 'price_raw': ('%s' % price).replace('.', ',') if price else '',
+         'currency': 'EUR', 'code': code, 'code_confidence': 'high' if code else 'low', 'category': 'tequila',
+         'confidence': conf, 'issues': [],
+         'evidence': [{'photo': photo, 'bbox': [100, 100, 200, 300], 'price_bbox': [210, 310, 300, 340]}]}
+    o.update(extra)
+    return o
+
+
+def photo_with_exif(path, taken='2026:11:17 12:57:48'):
+    ex = Image.Exif()
+    if taken:
+        ex.get_ifd(0x8769)[0x9003] = taken
+    Image.new('RGB', (40, 30), (90, 60, 30)).save(path, 'JPEG', exif=ex)
+
+
+def write_items(root, photo, items, taken='2026:11:17 12:57:48'):
+    raw = root / 'raw'
+    raw.mkdir(exist_ok=True)
+    if taken:
+        photo_with_exif(str(raw / photo), taken)
+    path = root / ('items-%s.json' % photo.rsplit('.', 1)[0])
+    path.write_text(json.dumps({'photo': photo, 'items': items}, ensure_ascii=False), encoding='utf-8')
+    return str(path)
+
+
+def run(root, files, **flags):
+    out = root / 'extracted.json'
+    args = list(files) + ['-o', str(out), '--photos-dir', str(root / 'raw')]
+    for k, v in flags.items():
+        args += ['--' + k.replace('_', '-')] + ([] if v is True else [str(v)])
+    code = em.main(args)
+    return code, json.load(open(out))
+
+
+A, B = 'IMG_0289.JPG', 'IMG_0290.JPG'
+
+
+# --- слияние по артикулу ----------------------------------------------------------------------
+
+def test_same_code_merges_photos(tmp_path):
+    f1 = write_items(tmp_path, A, [item('Jose Cuervo Especial', 39.0, A, code='2133356')])
+    f2 = write_items(tmp_path, B, [item('Jose Cuervo Especial Reposado', 39.0, B, code='2133356')])
+    code, out = run(tmp_path, [f1, f2])
+    assert code == 0 and len(out['items']) == 1
+    it = out['items'][0]
+    assert it['price'] == 39.0 and it['confidence'] == 'high' and it['code'] == '2133356'
+    assert sorted(e['photo'] for e in it['evidence']) == [A, B]        # свидетельства и фото сложились
+    assert [p['file'] for p in out['photos']] == [A, B] and not it['issues']
+    assert '_batch' not in it
+
+
+def test_same_code_different_prices_conflict(tmp_path):
+    f1 = write_items(tmp_path, A, [item('Jose Cuervo Especial', 39.0, A, code='2133356')])
+    f2 = write_items(tmp_path, B, [item('Jose Cuervo Especial', 37.0, B, code='2133356', conf='high')])
+    _, out = run(tmp_path, [f1, f2])
+    assert len(out['items']) == 1
+    it = out['items'][0]
+    assert it['price'] is None and it['confidence'] == 'low'
+    conflict = [i for i in it['issues'] if i['kind'] == 'duplicate_price_conflict'][0]
+    assert conflict['alternatives'] == [39.0, 37.0] and len(it['evidence']) == 2
+
+
+def test_same_code_incompatible_names_not_merged(tmp_path):
+    """Один артикул у двух разных названий — скорее всего ошибка чтения: позиции остаются, проверка ругается."""
+    f1 = write_items(tmp_path, A, [item('Jose Cuervo Especial', 39.0, A, code='2133356')])
+    f2 = write_items(tmp_path, B, [item('Fernet Branca', 25.0, B, code='2133356')])
+    code, out = run(tmp_path, [f1, f2])
+    assert code == 1 and len(out['items']) == 2
+    assert sorted(i['name'] for i in out['items']) == ['Fernet Branca', 'Jose Cuervo Especial']
+
+
+def test_same_code_different_volume_not_merged(tmp_path):
+    f1 = write_items(tmp_path, A, [item('Sierra Lime', 15.0, A, code='2120569', volume='0.5 л')])
+    f2 = write_items(tmp_path, B, [item('Sierra Lime', 15.0, B, code='2120569', volume='1 л')])
+    code, out = run(tmp_path, [f1, f2])
+    assert code == 1 and len(out['items']) == 2
+
+
+def test_merge_by_name_and_volume_without_code(tmp_path):
+    f1 = write_items(tmp_path, A, [item('Absolut Vodka', 15.9, A)])
+    f2 = write_items(tmp_path, B, [item('ABSOLUT VODKA', 16.9, B)])
+    code, out = run(tmp_path, [f1, f2])                                # разные цены без артикула — как раньше
+    assert code == 0 and len(out['items']) == 1 and out['items'][0]['price'] is None
+    assert out['items'][0]['confidence'] == 'low'
+
+
+def test_code_and_name_chains_merge_into_one(tmp_path):
+    f1 = write_items(tmp_path, A, [item('Sierra Lime', 15.0, A, code='2120569')])
+    f2 = write_items(tmp_path, B, [item('Sierra Lime Tequila', 15.0, B, code='2120569')])
+    f3 = write_items(tmp_path, 'IMG_0291.JPG', [item('Sierra Lime', 15.0, 'IMG_0291.JPG')])
+    _, out = run(tmp_path, [f1, f2, f3])
+    assert len(out['items']) == 1 and len(out['items'][0]['evidence']) == 3 and out['items'][0]['code'] == '2120569'
+
+
+# --- объём в названии -----------------------------------------------------------------------------
+
+def test_volume_tail_moved_to_volume_or_stripped(tmp_path):
+    f1 = write_items(tmp_path, A, [item('Mozart Chocolate 0.5 л', 12.0, A, volume=None),
+                                   item('Mozart Cream 1 л', 17.5, A, volume='1 л'),
+                                   item('Minttu 50мл', 3.9, A, volume=None)])
+    code, out = run(tmp_path, [f1])
+    by = {i['name']: i for i in out['items']}
+    assert by['Mozart Chocolate']['volume'] == '0.5 л' and 'Mozart Chocolate 0.5 л' not in by
+    assert by['Mozart Cream']['volume'] == '1 л'
+    assert by['Minttu']['volume'] == '50мл'
+    assert code == 0
+
+
+# --- created из EXIF --------------------------------------------------------------------------------
+
+def test_created_from_latest_exif_date(tmp_path):
+    f1 = write_items(tmp_path, A, [item('X', 1.0, A)], taken='2026:11:16 09:15:00')
+    f2 = write_items(tmp_path, B, [item('Y', 2.0, B)], taken='2026:11:17 12:57:48')
+    _, out = run(tmp_path, [f1, f2])
+    assert out['created'] == '2026-11-17'                              # дата съёмки, а не дата запуска
+
+
+def test_created_flag_overrides_exif(tmp_path):
+    f1 = write_items(tmp_path, A, [item('X', 1.0, A)])
+    _, out = run(tmp_path, [f1], created='2026-11-10')
+    assert out['created'] == '2026-11-10'
+
+
+def test_created_after_shooting_is_error(tmp_path):
+    f1 = write_items(tmp_path, A, [item('X', 1.0, A)])
+    code, out = run(tmp_path, [f1], created='2026-12-01')
+    assert code == 1 and out['created'] == '2026-12-01'                # файл записан, но проверка не прошла
+
+
+def test_created_bad_flag_is_rejected(tmp_path):
+    f1 = write_items(tmp_path, A, [item('X', 1.0, A)])
+    with pytest.raises(SystemExit):
+        run(tmp_path, [f1], created='17.11.2026')
+
+
+def test_created_without_exif_warns_and_uses_today(tmp_path, capsys):
+    f1 = write_items(tmp_path, A, [item('X', 1.0, A)], taken=None)
+    code, out = run(tmp_path, [f1])
+    assert code == 0 and out['created'] == datetime.date.today().isoformat()
+    assert 'дата съёмки не найдена в EXIF' in capsys.readouterr().out
+
+
+# --- валидатор ----------------------------------------------------------------------------------------
+
+def good(**extra):
+    o = item('Grey Goose', 32.9, A)
+    o.update(extra)
+    return o
+
+
+def check(items, taken=None, allowed=None, created='2026-11-17'):
+    obj = {'created': created, 'source': 'test', 'photos': [{'file': A}], 'items': items}
+    return em.validate(obj, allowed if allowed is not None else {A}, {A: '2026-11-17'} if taken is None else taken)
+
+
+def errs(*items, **kw):
+    e, w, s = check(list(items), **kw)
+    return ' | '.join(e)
+
+
+def test_validate_errors():
+    assert 'нет name' in errs({'name': '  ', 'confidence': 'low', 'issues': [{'kind': 'name_unknown'}], 'evidence': []})
+    assert 'цена null' in errs(good(price=None, issues=[]))
+    assert 'цена должна быть положительным' in errs(good(price='abc'), good(price=0), good(price=True))
+    assert '7 цифр' in errs(good(code='12345'), good(code=2133356), good(code='12345678'))
+    assert 'confidence должен быть' in errs(good(confidence='sure'), good(confidence=None))
+    assert 'вне списка фото' in errs(good(evidence=[{'photo': 'IMG_9999.JPG', 'bbox': [1, 1, 2, 2]}]))
+    assert 'bbox товара неверный' in errs(good(evidence=[{'photo': A}]), good(evidence=[{'photo': A, 'bbox': [5, 5, 2, 9]}]))
+    assert 'price_unclear без alternatives' in errs(
+        good(price=None, confidence='low', issues=[{'kind': 'price_unclear', 'alternatives': [], 'note': 'размыто'}]))
+    assert 'повторяется' in errs(good(), good())
+    assert 'артикул 2133356 уже использован' in errs(good(code='2133356'), good(name='Другой товар', code='2133356'))
+    assert 'price_unclear несовместимо' in errs(good(confidence='high', issues=[{'kind': 'price_unclear', 'alternatives': [1, 2]}]))
+    assert 'low без единого замечания' in errs(good(confidence='low'))
+
+
+def test_validate_created_rules():
+    assert 'не дата' in errs(good(), created='17.11.2026') and 'не дата' in errs(good(), created=None)
+    assert 'позже самой поздней даты съёмки' in errs(good(), created='2026-11-18')
+    assert not errs(good(), created='2026-11-17')
+    assert not errs(good(), created='2026-12-02', taken={})                 # EXIF недоступен — сверить не с чем
+
+
+def test_validate_warnings():
+    e, w, s = check([good(issues=[{'kind': 'glare', 'note': 'блик'}]),                      # high + замечание
+                     good(name='Второй', issues=[{'kind': 'code_unreadable', 'note': 'мелко'}]),   # мягкое — молчит
+                     good(name='Третий', code='2133356', code_confidence='medium'),         # артикул не high
+                     good(name='Четвёртый 0.7 л')])                                        # объём в названии
+    assert not e
+    assert sum('confidence high, но есть замечания glare' in x for x in w) == 1
+    assert any('code_confidence=medium' in x for x in w) and any('в названии есть объём' in x for x in w)
+    assert (s['items'], s['high'], s['with_code']) == (4, 4, 1)
+
+
+def test_validate_partial_file_does_not_require_created():
+    e, w, _ = em.validate({'photo': A, 'items': [good()]}, {A}, {A: '2026-11-17'}, partial=True)
+    assert not e
+    e, _, _ = em.validate({'photo': A, 'items': [good()]}, {A}, {A: '2026-11-17'})
+    assert any('created' in x for x in e)
+
+
+def test_check_only_mode(tmp_path, capsys):
+    f1 = write_items(tmp_path, A, [item('Grey Goose', 32.9, A)])
+    code, out = run(tmp_path, [f1])
+    assert code == 0
+    out_path = tmp_path / 'extracted.json'
+    assert em.main([str(out_path), '--check-only', '--photos-dir', str(tmp_path / 'raw')]) == 0
+    capsys.readouterr()
+    assert em.main([str(f1), '--check-only', '--photos-dir', str(tmp_path / 'raw')]) == 0     # файл сабагента
+    assert 'файл сабагента' in capsys.readouterr().out
+    bad = tmp_path / 'items-bad.json'
+    bad.write_text(json.dumps({'photo': 'IMG_7777.JPG', 'items': [item('X', 1.0, 'IMG_7777.JPG',
+                                                                        evidence=[{'photo': 'IMG_0000.JPG'}])]}), encoding='utf-8')
+    assert em.main([str(bad), '--check-only', '--photos-dir', str(tmp_path / 'raw')]) == 1    # evidence без bbox
+    assert not (tmp_path / 'extracted2.json').exists()
+
+
+def test_defaults_and_bad_input(tmp_path):
+    f1 = write_items(tmp_path, A, [{'name': 'Bare Position', 'price': 5, 'confidence': 'medium',
+                                    'evidence': [{'bbox': [1, 1, 50, 50]}], 'category': 'liqueur'}])
+    _, out = run(tmp_path, [f1])
+    it = out['items'][0]
+    assert (it['currency'], it['price_raw'], it['code'], it['code_confidence'], it['category']) == ('EUR', '', None, None, 'liqueurs')
+    assert it['evidence'][0]['photo'] == A                                   # evidence без фото — с фото файла
+    bad = tmp_path / 'items-bad.json'
+    bad.write_text('{"photo": "A.JPG", "nope": 1}', encoding='utf-8')
+    with pytest.raises(SystemExit):
+        em.main([str(bad), '-o', str(tmp_path / 'x.json')])
+    with pytest.raises(SystemExit):
+        em.main([str(tmp_path / 'nothing-here-*.json'), '-o', str(tmp_path / 'x.json')])
+    assert not (tmp_path / 'x.json').exists()
+
+
+def test_merged_output_feeds_catalog_match(tmp_path):
+    """Результат слияния — обычный extracted.json: catalog_match его принимает и склеивает по артикулу."""
+    f1 = write_items(tmp_path, A, [item('Grey Goose', 32.9, A, code='7654321', category='vodka', volume='1 л')])
+    f2 = write_items(tmp_path, B, [item('Grey Goose', 32.9, B, code='7654321', category='vodka', volume='1 л')])
+    code, out = run(tmp_path, [f1, f2])
+    assert code == 0 and cm._dedup(out['items'])[0]['code'] == '7654321'

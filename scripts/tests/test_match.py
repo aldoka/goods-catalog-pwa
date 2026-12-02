@@ -63,11 +63,19 @@ def test_score_penalties():
 
 def test_score_code_wins_and_conflicts():
     with_code = {'name': 'Grey Goose', 'volume': '1 л', 'code': '7654321'}
-    assert cm.score_item(item('Grey Goose VX', '1 л', code='7654321'), with_code)[0] == 1.0
+    assert cm.score_item(item('Grey Goose VX', '1 л', code='7654321'), with_code) == (1.0, [])
     s, notes = cm.score_item(item('Grey Goose', '1 л', code='1111111'), with_code)
     assert 'code_conflict' in notes and s < 1.0
-    s, notes = cm.score_item(item('Totally Different Thing', '1 л', code='7654321'), with_code)
+    # одинаковый 7-значный артикул достоверен и при непохожем названии — расхождение только помечается
+    assert cm.score_item(item('Totally Different Thing', '1 л', code='7654321'), with_code) == (1.0, ['code_name_conflict'])
+    # код не из 7 цифр — прежнее правило: непохожее название совпадением не считается
+    s, notes = cm.score_item(item('Totally Different Thing', '1 л', code='12-34'), {'name': 'Grey Goose', 'code': '1234'})
     assert 'code_name_conflict' in notes and s < 0.5
+
+
+def test_code7_helper():
+    assert cm.code7('7654321') == '7654321' and cm.code7(' 76-54 321 ') == '7654321'
+    assert cm.code7('123456') is None and cm.code7('12345678') is None and cm.code7(None) is None
 
 
 def test_decide_thresholds():
@@ -157,6 +165,37 @@ def test_ambiguous_match_lists_candidates_and_holds_removal(snap):
 def test_code_match_is_exact(snap):
     prop, _ = run(snap, [item('Grey Goose VX', '1 л', 32.9, code='7654321')], {'complete': True})
     assert prop['seen']['ids'] == ['v6'] and not ops(prop, 'new')
+
+
+def test_code_match_with_very_different_name_updates_name(snap):
+    """Артикул совпал, название совсем другое: товар тот же (не new), предлагаем правку имени."""
+    prop, rep = run(snap, [item('Гусь Серый Флагман 1л', '1 л', 32.9, code='7654321', code_confidence='high')], {'complete': True})
+    assert not ops(prop, 'new')
+    upd = ops(prop, 'update')
+    assert len(upd) == 1 and upd[0]['id'] == 'v6' and upd[0]['op'] == 'update'
+    assert upd[0]['name'] == 'Гусь Серый Флагман 1л'          # операция несёт новое имя — его применит apply
+    assert [i['kind'] for i in upd[0]['issues']] == ['code_name_conflict']
+    assert upd[0]['confidence'] == 'medium' and upd[0]['accept'] is False   # правку имени проверяет пользователь
+    assert rep['items'][0]['verdict'] == 'certain' and rep['items'][0]['candidates'][0]['score'] == 1.0
+
+
+def test_code_match_beats_second_candidate_by_name(snap):
+    """Артикул точнее похожего названия: позиция с кодом v6 не уходит к похожему по имени другому товару."""
+    prop, rep = run(snap, [item('Absolut Vodka Grey Goose', '1 л', 40.0, code='7654321')], {'complete': True})
+    assert [o['id'] for o in prop['items'] if o['op'] != 'remove'] == ['v6']
+    cands = rep['items'][0]['candidates']
+    assert cands[0]['id'] == 'v6' and cands[0]['score'] == 1.0 and cands[1]['score'] < 0.9
+    assert rep['items'][0]['verdict'] == 'certain'
+
+
+def test_code_match_keeps_price_change_and_merge(snap):
+    """По артикулу тот же товар на двух фото с одной ценой — одна операция; цена отличается от базы — price."""
+    prop, _ = run(snap, [item('Grey Goose', '1 л', 40.0, code='7654321'), item('Grey Goose', '1 л', 40.0, code='7654321')],
+                  {'complete': True})
+    assert [o['id'] for o in prop['items'] if o['op'] != 'remove'] == ['v6']
+    p = ops(prop, 'price')[0]
+    assert (p['price'], p['old_price']) == (40.0, 32.9)
+    assert p['name'] == 'Grey Goose'                                       # названия совпали — имя из базы, без правки
 
 
 def test_price_outlier_is_flagged(snap):
