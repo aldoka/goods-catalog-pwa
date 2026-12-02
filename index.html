@@ -53,30 +53,57 @@
   }
   .iconbtn:active{background:var(--card2)}
   .search-row{display:flex; gap:8px; margin-top:10px}
-  .search-row input{flex:1; border-radius:12px}
-  #btnFilters{display:flex; align-items:center; gap:6px; padding:0 13px; border-radius:12px; background:var(--card); border:1px solid var(--line); font-size:14px; white-space:nowrap}
+  .search-box{position:relative; flex:1; min-width:0}
+  .search-box input{width:100%; border-radius:12px; padding-right:42px}
+  .q-clear{position:absolute; right:1px; top:50%; transform:translateY(-50%); width:40px; height:40px; border-radius:11px; color:var(--muted); font-size:14px; display:flex; align-items:center; justify-content:center}
+  .q-clear:active{background:var(--card2)}
+  #btnFilters{display:flex; align-items:center; gap:7px; padding:0 14px; border-radius:12px; background:var(--card); border:1px solid var(--line); font-size:14px; white-space:nowrap}
   #btnFilters.on{border-color:var(--gold); color:var(--gold2)}
+  .fcount{min-width:19px; height:19px; padding:0 6px; border-radius:999px; background:var(--gold); color:#1b1408; font-size:11.5px; font-weight:800; display:flex; align-items:center; justify-content:center}
   .chips{display:flex; gap:7px; overflow-x:auto; margin-top:10px; padding-bottom:2px; -webkit-overflow-scrolling:touch; scrollbar-width:none}
   .chips::-webkit-scrollbar{display:none}
+  /* лента прокручивается — правый край затухает, видно, что категории ещё есть */
+  .chips.overflow{-webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 28px), transparent)}
   .chip{
-    flex:none; padding:6px 12px; border-radius:999px; background:var(--card); border:1px solid var(--line);
+    flex:none; padding:7px 12px; border-radius:999px; background:var(--card); border:1px solid var(--line);
     font-size:13px; color:var(--muted); white-space:nowrap;
   }
+  .chip .cn{display:inline-block; max-width:150px; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom}
+  .chip.zero{opacity:.45}
   .chip.on{background:rgba(217,169,78,.14); border-color:var(--gold); color:var(--gold2)}
-  #filterPanel{margin-top:10px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:12px}
+
+  /* лист фильтров (нижний лист, общий каркас .mwrap/.sheet) */
+  .fs-label{font-size:13.5px; font-weight:600; margin-bottom:8px}
+  .presetRow{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px}
   .fp-row{display:flex; gap:8px; align-items:center}
-  .fp-row + .fp-row{margin-top:10px}
   .fp-label{font-size:13px; color:var(--muted); flex:none}
   .price-inputs{display:flex; align-items:center; gap:6px; flex:1}
   .price-inputs input{width:84px; padding:7px 9px}
-  .preset{padding:5px 10px; border-radius:999px; background:var(--card); border:1px solid var(--line); font-size:12.5px; color:var(--muted)}
+  .preset{padding:6px 11px; border-radius:999px; background:var(--card); border:1px solid var(--line); font-size:12.5px; color:var(--muted)}
   .preset.on{border-color:var(--gold); color:var(--gold2); background:rgba(217,169,78,.12)}
-  #sortSel{flex:1; appearance:none; -webkit-appearance:none}
+  .fs-hint{font-size:12px; color:var(--muted); margin-top:8px; min-height:1.2em}
+  .fs-note{font-size:12px; color:var(--muted); margin:14px 0 0}
+  /* своя кнопка ✕ в поиске — родную (Safari) прячем, чтобы не было двух */
+  #q::-webkit-search-cancel-button, #q::-webkit-search-decoration{-webkit-appearance:none; appearance:none; display:none}
   .linklike{color:var(--gold2); font-size:13.5px}
+  .sh-foot .linklike{align-self:center; margin-right:auto}
 
   /* ---------- сетка товаров ---------- */
   main{padding:12px 14px 4px; max-width:1060px; margin:0 auto}
-  #resultCount{font-size:12.5px; color:var(--muted); margin:2px 2px 10px}
+  .toolbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:2px 2px 8px}
+  #resultCount{font-size:12.5px; color:var(--muted); min-width:0}
+  .sortbox{display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--muted); flex:none}
+  .sortbox select{font-size:13px; padding:6px 8px; border-radius:10px; max-width:200px}
+  /* применённые фильтры: чипы с крестиком + «Сбросить всё» — активный фильтр всегда виден */
+  .afilters{display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin:0 2px 10px}
+  .afilters:empty{display:none}
+  .achip{display:inline-flex; align-items:center; gap:2px; padding:4px 3px 4px 11px; border-radius:999px; background:rgba(217,169,78,.14); border:1px solid var(--gold); color:var(--gold2); font-size:12.5px}
+  .achip button{width:30px; height:30px; border-radius:999px; background:transparent; color:var(--gold2); font-size:12px; display:flex; align-items:center; justify-content:center}
+  .achip button:active{background:rgba(217,169,78,.25)}
+  .afilters .linklike{margin-left:4px; padding:6px 0}
+  /* открыта экранная клавиатура (высота видимого окна упала) — лист уходит вверх, поля и кнопки остаются над клавиатурой */
+  body.kb .mwrap{align-items:flex-start}
+  #emptyState .empty-alt{display:flex; flex-wrap:wrap; gap:4px 18px; justify-content:center; font-size:13px; margin:4px 0 0}
   .grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(156px, 1fr)); gap:10px}
   .card{
     position:relative; background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
@@ -163,6 +190,25 @@
   .rbtns{display:flex; gap:4px; flex:none}
   .mini{width:30px; height:30px; border-radius:8px; background:var(--card); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--muted)}
   .mini:active{background:var(--card2)}
+  .mini[disabled]{opacity:.35; pointer-events:none}
+
+  /* количество бутылок: строка списка, степпер, бейдж на карточке */
+  .qty-badge{
+    position:absolute; right:7px; top:81px; padding:2px 8px; border-radius:999px;
+    background:var(--gold); color:#1b1408; font-size:11.5px; font-weight:800; letter-spacing:.3px;
+  }
+  .sel-row{align-items:flex-start}
+  .sel-row .r-top{display:flex; align-items:center; gap:8px}
+  .sel-row .r-top .r-nm{flex:1; min-width:0}
+  .sel-row .r-mid{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px}
+  .sel-row .r-meta{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .sel-row .r-bot{display:flex; align-items:center; gap:10px; margin-top:7px}
+  .stepper{display:inline-flex; align-items:center; gap:2px; flex:none}
+  .stepper .mini{width:34px; height:34px; font-size:18px}
+  .stepper b{min-width:30px; text-align:center; font-size:15px}
+  .r-unit{font-size:11.5px; color:var(--muted); flex:1; min-width:0; white-space:nowrap}
+  .r-unit b{color:var(--gold2)}
+  .d-qty{display:flex; align-items:center; gap:12px; margin-top:12px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--card)}
 
   /* детальная карточка */
   .d-photo{background:#f4f2ee; border-radius:12px; overflow:hidden; max-height:46vh; display:flex; align-items:center; justify-content:center}
@@ -271,39 +317,13 @@
     <button class="iconbtn" id="btnMenu" aria-label="Меню">☰</button>
   </div>
   <div class="search-row">
-    <input id="q" type="search" placeholder="Поиск по названию или стране…" autocomplete="off">
-    <button id="btnFilters">⚙ Фильтры</button>
+    <div class="search-box">
+      <input id="q" type="search" placeholder="Название, страна или артикул…" autocomplete="off" enterkeyhint="search" aria-label="Поиск по каталогу">
+      <button class="q-clear hidden" id="qClear" aria-label="Очистить поиск">✕</button>
+    </div>
+    <button id="btnFilters" aria-haspopup="dialog" aria-expanded="false" aria-controls="filterSheet">Фильтры<b class="fcount hidden" id="filterCount">0</b></button>
   </div>
-  <div class="chips" id="catChips"></div>
-  <div id="filterPanel" class="hidden">
-    <div class="fp-row">
-      <span class="fp-label">Цена, €</span>
-      <div class="price-inputs">
-        <input id="priceMin" type="text" inputmode="decimal" placeholder="от">
-        <span style="color:var(--muted)">—</span>
-        <input id="priceMax" type="text" inputmode="decimal" placeholder="до">
-      </div>
-    </div>
-    <div class="fp-row" id="presetRow">
-      <button class="preset" data-min="" data-max="25">до 25</button>
-      <button class="preset" data-min="25" data-max="50">25–50</button>
-      <button class="preset" data-min="50" data-max="100">50–100</button>
-      <button class="preset" data-min="100" data-max="">от 100</button>
-    </div>
-    <div class="fp-row">
-      <span class="fp-label">Сортировка</span>
-      <select id="sortSel">
-        <option value="cat-price">по категории, затем цена ↑</option>
-        <option value="price-asc">цена: сначала дешевле</option>
-        <option value="price-desc">цена: сначала дороже</option>
-        <option value="name-asc">название А → Я</option>
-        <option value="name-desc">название Я → А</option>
-      </select>
-    </div>
-    <div class="fp-row" style="justify-content:flex-end">
-      <button class="linklike" id="btnResetFilters">Сбросить фильтры</button>
-    </div>
-  </div>
+  <div class="chips" id="catChips" role="group" aria-label="Категории"></div>
 </header>
 
 <div id="installHint" class="hidden">
@@ -312,14 +332,61 @@
 </div>
 
 <main>
-  <div id="resultCount"></div>
+  <div class="toolbar">
+    <div id="resultCount" aria-live="polite"></div>
+    <label class="sortbox" title="Сортировка"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M5 13l-2.5-2.5M5 13l2.5-2.5M11 13V3M11 3L8.5 5.5M11 3l2.5 2.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <select id="sortSel" aria-label="Сортировка">
+        <option value="cat-price">по категории, затем цена ↑</option>
+        <option value="price-asc">цена: сначала дешевле</option>
+        <option value="price-desc">цена: сначала дороже</option>
+        <option value="name-asc">название А → Я</option>
+        <option value="name-desc">название Я → А</option>
+      </select>
+    </label>
+  </div>
+  <div id="activeFilters" class="afilters"></div>
   <div id="grid" class="grid"></div>
   <div id="emptyState" class="hidden">
     <div class="big">🍾</div>
-    <div>По этим фильтрам ничего не найдено</div>
-    <p><button class="linklike" id="btnEmptyReset">Сбросить фильтры</button></p>
+    <div id="emptyText">Ничего не найдено.</div>
+    <p><button class="linklike" id="btnEmptyReset">Сбросить всё</button></p>
+    <p class="empty-alt" id="emptyAlt"></p>
   </div>
 </main>
+
+<!-- фильтры: нижний лист, изменения применяются сразу, кнопка показывает число результатов -->
+<div class="mwrap" id="filterSheet" role="dialog" aria-modal="true" aria-labelledby="fsTitle">
+  <div class="sheet">
+    <div class="sh-head">
+      <h2 id="fsTitle">Фильтры</h2>
+      <button class="xbtn" data-close="filterSheet" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="sh-body">
+      <div class="fs-label">Цена, €</div>
+      <div class="presetRow" id="presetRow">
+        <button class="preset" data-min="" data-max="">любая</button>
+        <button class="preset" data-min="" data-max="25">до 25</button>
+        <button class="preset" data-min="25" data-max="50">25–50</button>
+        <button class="preset" data-min="50" data-max="100">50–100</button>
+        <button class="preset" data-min="100" data-max="">от 100</button>
+      </div>
+      <div class="fp-row">
+        <span class="fp-label">Точнее, от — до</span>
+        <div class="price-inputs">
+          <input id="priceMin" type="text" inputmode="decimal" placeholder="от" aria-label="Цена от">
+          <span style="color:var(--muted)">—</span>
+          <input id="priceMax" type="text" inputmode="decimal" placeholder="до" aria-label="Цена до">
+        </div>
+      </div>
+      <div class="fs-hint" id="priceHint"></div>
+      <p class="fs-note">Категории выбираются чипами над списком. Поиск и сортировка в фильтры не входят и не сбрасываются.</p>
+    </div>
+    <div class="sh-foot">
+      <button class="linklike" id="btnResetFilters">Сбросить</button>
+      <button class="btn primary" id="btnApplyFilters">Показать товары</button>
+    </div>
+  </div>
+</div>
 
 <!-- нижняя панель выбора -->
 <div id="bottomBar" class="hidden">
@@ -369,6 +436,7 @@
         <button class="btn primary" id="btnDShare">Поделиться ↗</button>
         <button class="btn" id="btnDEdit">Изменить</button>
       </div>
+      <div id="dQty" class="d-qty hidden"></div>
     </div>
   </div>
 </div>
@@ -497,6 +565,7 @@
     <div class="sh-body help">
       <h4>Отправка в Telegram</h4>
       <p>Отметьте позиции галочкой, внизу нажмите <b>«Telegram ↗»</b> — откроется системное меню iPhone, выберите чат (себе в «Избранное» или другу). Уедут фото + названия + цены. Кнопка <b>«Без фото ↗»</b> отправляет чистый список с суммой тем же системным меню (если отправка недоступна — копирует в буфер обмена).</p>
+      <p>Нужно несколько бутылок одного товара — откройте <b>«Список ▾»</b> и нажмите <b>+</b> у позиции (или поставьте количество в карточке позиции после «Выбрать»). На карточке появится ×N, сумма и сообщение в Telegram пересчитаются.</p>
       <p>В «Списке ▾» можно менять порядок позиций стрелками — в каком порядке покажете, в таком и уйдёт сообщение.</p>
       <h4>Обновление каталога</h4>
       <p><b>Через ассистента:</b> ☰ → «Снимок для ассистента» — сохраните файл и приложите его в чате вместе с фото витрин. Получите update-proposal.json. Затем здесь: ☰ → «Импорт предложения» (файлом или «Вставить из буфера», если JSON скопирован из чата). Приложение покажет изменения по группам: новые, восстановленные, цены, правки, «проверено без изменений» и позиции, которых нет на витрине.</p>
@@ -579,12 +648,13 @@ function toast(msg){
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
 }
-function openModal(id){ $('#'+id).classList.add('open'); }
-function closeModal(id){ $('#'+id).classList.remove('open'); }
+function openModal(id){ $('#'+id).classList.add('open'); if (id === 'filterSheet') $('#btnFilters').setAttribute('aria-expanded', 'true'); }
+function closeModal(id){ $('#'+id).classList.remove('open'); if (id === 'filterSheet') $('#btnFilters').setAttribute('aria-expanded', 'false'); }
 function confirmAction(msg, fn){ if (window.confirm(msg)) fn(); }
 
 /* ================= состояние ================= */
-const LS_OVERLAY='gcp_overlay_v1', LS_SEL='gcp_sel_v1', LS_FILT='gcp_filters_v1', LS_HINT='gcp_hint_v1';
+const LS_OVERLAY='gcp_overlay_v1', LS_SEL='gcp_sel_v1', LS_QTY='gcp_qty_v1', LS_FILT='gcp_filters_v1', LS_HINT='gcp_hint_v1';
+const QTY_MAX = 99;       // бутылок одного товара в списке
 const base = {
   categories: (typeof CATEGORIES !== 'undefined' && Array.isArray(CATEGORIES)) ? CATEGORIES : [],
   products:   (typeof PRODUCTS   !== 'undefined' && Array.isArray(PRODUCTS))   ? PRODUCTS   : [],
@@ -596,6 +666,14 @@ overlay.deleted= overlay.deleted|| [];
 // в старых версиях удаление было списком id — превращаем в мягкий флаг, чтобы позицию можно было восстановить
 overlay.deleted.forEach(id => { overlay.edited[id] = { ...(overlay.edited[id] || {}), deleted: true }; });
 let selection = LS.get(LS_SEL, []);
+/* количество бутылок по id выбранной позиции; записи нет = 1 бутылка */
+let qty = qtyFromStorage();
+function qtyFromStorage(){
+  const q = LS.get(LS_QTY, {});
+  const out = {};
+  Object.keys(q || {}).forEach(id => { const n = Math.floor(Number(q[id])); if (selection.includes(id) && n >= 2 && n <= QTY_MAX) out[id] = n; });
+  return out;
+}
 let filters   = LS.get(LS_FILT, {q:'', cats:[], pmin:null, pmax:null, sort:'cat-price'});
 let proposal = null;      // загруженное предложение обновления
 let detailId = null;      // открытая в модалке позиция
@@ -635,13 +713,24 @@ function saveFilters(){ LS.set(LS_FILT, filters); }
 function localEditsCount(){ return overlay.added.length + Object.keys(overlay.edited).length; }
 
 /* ================= фильтрация и сортировка ================= */
+/* поиск — по названию, стране, названию категории и артикулу */
+function matchesSearch(p, nq){
+  return !nq || norm(p.name + ' ' + (p.country||'') + ' ' + catName(p.category) + ' ' + (p.code||'')).includes(nq);
+}
+/* цена: если «от» больше «до» — читаем диапазон в разумном порядке, пользователь видит подсказку;
+   верхняя граница пресета не включается («до 25» и «25–50» не пересекаются), введённая вручную — включается */
+function matchesPrice(p){
+  const lo = filters.pmin, hi = filters.pmax;
+  const a = (lo != null && lo !== ''), b = (hi != null && hi !== '');
+  const mn = (a && b) ? Math.min(lo, hi) : (a ? lo : null), mx = (a && b) ? Math.max(lo, hi) : (b ? hi : null);
+  if (mn != null && p.price < mn) return false;
+  if (mx != null && (filters.pmaxx ? p.price >= mx : p.price > mx)) return false;
+  return true;
+}
 function filteredProducts(){
-  let arr = catalog();
-  const f = filters;
-  if (f.q){ const nq = norm(f.q); arr = arr.filter(p => norm(p.name + ' ' + (p.country||'')).includes(nq)); }
+  const f = filters, nq = f.q ? norm(f.q) : '';
+  let arr = catalog().filter(p => matchesSearch(p, nq) && matchesPrice(p));
   if (f.cats.length) arr = arr.filter(p => f.cats.includes(p.category));
-  if (f.pmin != null && f.pmin !== '') arr = arr.filter(p => p.price >= f.pmin);
-  if (f.pmax != null && f.pmax !== '') arr = arr.filter(p => p.price <= f.pmax);
   const order = base.categories.map(c => c.id);
   const cmps = {
     'cat-price' : (a,b) => (order.indexOf(a.category) - order.indexOf(b.category)) || (a.price - b.price),
@@ -652,20 +741,53 @@ function filteredProducts(){
   };
   return arr.sort(cmps[f.sort] || cmps['cat-price']);
 }
-function filtersActive(){
-  return !!(filters.q || filters.cats.length || (filters.pmin != null && filters.pmin !== '') || (filters.pmax != null && filters.pmax !== ''));
+const priceSet = () => (filters.pmin != null && filters.pmin !== '') || (filters.pmax != null && filters.pmax !== '');
+/* число активных фильтров; поиск не считаем — он и так виден в поле */
+function filterCount(){ return (priceSet() ? 1 : 0) + filters.cats.length; }
+function filtersActive(){ return !!(filters.q || filterCount()); }
+/* «до 25 €», «от 100 €», «25–50 €» */
+function priceLabel(){
+  const lo = filters.pmin, hi = filters.pmax, a = (lo != null && lo !== ''), b = (hi != null && hi !== '');
+  const v = n => String(n).replace('.', ',');
+  if (a && b){ const x = Math.min(lo, hi), y = Math.max(lo, hi); return x === y ? v(x) + ' €' : v(x) + '–' + v(y) + ' €'; }
+  return a ? 'от ' + v(lo) + ' €' : b ? 'до ' + v(hi) + ' €' : '';
 }
+function priceSwapped(){ return filters.pmin != null && filters.pmin !== '' && filters.pmax != null && filters.pmax !== '' && filters.pmin > filters.pmax; }
 
 /* ================= отрисовка ================= */
+/* счётчики категорий — с учётом поиска и цены (категорию не учитываем): видно, где есть товар,
+   нулевые приглушены; выбранный чип прокручивается в поле зрения */
 function renderChips(){
+  const nq = filters.q ? norm(filters.q) : '';
   const counts = {};
-  catalog().forEach(p => counts[p.category] = (counts[p.category]||0) + 1);
-  let html = `<button class="chip ${filters.cats.length ? '' : 'on'}" data-cat="">Все</button>`;
+  catalog().forEach(p => { if (matchesSearch(p, nq) && matchesPrice(p)) counts[p.category] = (counts[p.category]||0) + 1; });
+  let html = `<button class="chip ${filters.cats.length ? '' : 'on'}" data-cat="" aria-pressed="${!filters.cats.length}">Все</button>`;
   for (const c of base.categories){
-    const on = filters.cats.includes(c.id);
-    html += `<button class="chip ${on?'on':''}" data-cat="${c.id}">${c.name}${counts[c.id] ? ' · ' + counts[c.id] : ''}</button>`;
+    const on = filters.cats.includes(c.id), n = counts[c.id] || 0;
+    html += `<button class="chip ${on?'on':''} ${!n && !on ? 'zero' : ''}" data-cat="${esc(c.id)}" aria-pressed="${on}">${on ? '✓ ' : ''}<span class="cn">${esc(c.name)}</span>${n ? ' · ' + n : ''}</button>`;
   }
-  $('#catChips').innerHTML = html;
+  const el = $('#catChips');
+  el.innerHTML = html;
+  el.classList.toggle('overflow', el.scrollWidth > el.clientWidth + 4);
+  const selChip = el.querySelector('.chip.on:not([data-cat=""])') || el.querySelector('.chip.on');
+  if (selChip) el.scrollLeft = Math.max(0, selChip.offsetLeft - (el.clientWidth - selChip.offsetWidth) / 2);
+}
+/* применённые фильтры одним рядом: каждый можно снять, «Сбросить всё» — рядом */
+function renderActiveFilters(){
+  const chips = filters.cats.map(c =>
+    `<span class="achip">${esc(catName(c))}<button data-rmcat="${esc(c)}" aria-label="Убрать фильтр «${esc(catName(c))}»">✕</button></span>`);
+  if (priceSet()) chips.push(`<span class="achip">${esc(priceLabel())}<button data-rmprice="1" aria-label="Убрать фильтр по цене">✕</button></span>`);
+  if (chips.length) chips.push('<button class="linklike" id="btnClearFilters">Сбросить всё</button>');
+  $('#activeFilters').innerHTML = chips.join('');
+}
+/* пресет цены, совпавший с полями «от/до», подсвечен; подсказка — если «от» больше «до» */
+function syncPresets(){
+  $$('#presetRow .preset').forEach(b => {
+    const on = String(filters.pmin ?? '') === b.dataset.min && String(filters.pmax ?? '') === b.dataset.max;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  $('#priceHint').textContent = priceSwapped() ? '«От» больше «до» — диапазон прочитан как ' + priceLabel() : '';
 }
 /* правка видима в карточке (дата проверки сама по себе «карандаш» не зажигает) */
 const VISIBLE_FIELDS = ['name','price','volume','country','category','img','code'];
@@ -675,6 +797,7 @@ function isLocalEdit(id){
 }
 function cardHtml(p){
   const sel = selection.includes(p.id);
+  const n = qtyOf(p.id);
   const edited = isLocalEdit(p.id);
   const img = p.img ? `<img loading="lazy" src="${esc(p.img)}" alt="${esc(p.name)}">`
                     : `<div class="nophoto">нет фото</div>`;
@@ -682,9 +805,10 @@ function cardHtml(p){
     <div class="ph">${img}
       <div class="cat-badge">${esc(catName(p.category))}</div>
       <div class="cbtns">
-        <button class="cbtn ${sel?'sel-on':''}" data-act="sel" aria-label="Выбрать">${sel?'✓':'＋'}</button>
+        <button class="cbtn ${sel?'sel-on':''}" data-act="sel" aria-label="${sel?'Убрать из выбора':'Выбрать'}">${sel?'✓':'＋'}</button>
         <button class="cbtn" data-act="share" aria-label="Поделиться">↗</button>
       </div>
+      ${sel && n > 1 ? `<div class="qty-badge" title="В списке ${n} ${plural(n,'бутылка','бутылки','бутылок')}">×${n}</div>` : ''}
     </div>
     <div class="info">
       <div class="nm">${esc(p.name)}</div>
@@ -696,46 +820,115 @@ function cardHtml(p){
 function renderGrid(){
   const arr = filteredProducts();
   $('#grid').innerHTML = arr.map(cardHtml).join('');
-  const total = catalog().length;
-  $('#resultCount').textContent = `Показано ${arr.length} из ${total}` + (filtersActive() ? ' · фильтры активны' : '');
-  $('#emptyState').classList.toggle('hidden', arr.length > 0);
-  $('#btnFilters').classList.toggle('on', filtersActive() || !$('#filterPanel').classList.contains('hidden'));
+  const total = catalog().length, n = arr.length, fc = filterCount();
+  $('#resultCount').textContent = filtersActive() ? `Показано ${n} из ${total}` : `${total} ${plural(total,'товар','товара','товаров')}`;
+  $('#btnFilters').classList.toggle('on', fc > 0);
+  $('#filterCount').textContent = fc;
+  $('#filterCount').classList.toggle('hidden', !fc);
+  $('#qClear').classList.toggle('hidden', !filters.q);
+  $('#btnApplyFilters').textContent = `Показать ${n} ${plural(n,'товар','товара','товаров')}`;
+  $('#emptyState').classList.toggle('hidden', n > 0);
+  if (!n){
+    const what = [
+      filters.q ? 'по запросу «' + filters.q + '»' : '',
+      fc ? 'с фильтрами: ' + [filters.cats.map(catName).join(', '), priceSet() ? priceLabel() : ''].filter(Boolean).join(', ') : '',
+    ].filter(Boolean).join(' и ');
+    $('#emptyText').textContent = 'Ничего не найдено' + (what ? ' ' + what : '') + '.';
+    /* выходы адресные: убрать то, что сузило список, — по одному */
+    $('#btnEmptyReset').textContent = filters.q && fc ? 'Сбросить поиск и фильтры' : filters.q ? 'Очистить поиск' : 'Сбросить фильтры';
+    $('#emptyAlt').innerHTML = [
+      priceSet() ? '<button class="linklike" data-alt="price">Без ограничения по цене</button>' : '',
+      filters.cats.length ? '<button class="linklike" data-alt="cats">Искать во всех категориях</button>' : '',
+      filters.q ? '<button class="linklike" data-alt="q">Очистить только поиск</button>' : '',
+    ].filter(Boolean).join('');
+  }
   renderChips();
+  renderActiveFilters();
+  syncPresets();
   renderBar();
   updateMenuSub();
 }
 
 /* ================= выбор и нижняя панель ================= */
+const qtyOf = id => Math.min(QTY_MAX, Math.max(1, Math.floor(Number(qty[id]) || 1)));
+function saveQty(){ LS.set(LS_QTY, qty); }
+function clearSel(){ selection = []; qty = {}; saveSel(); saveQty(); renderGrid(); }
+/* изменить количество бутылок; 1 — обычный выбор, ниже не уходим (убрать из списка — крестиком) */
+function setQty(id, n){
+  n = Math.min(QTY_MAX, Math.max(1, Math.floor(Number(n) || 1)));
+  if (!selection.includes(id)) selection.push(id);
+  if (n === 1) delete qty[id]; else qty[id] = n;
+  saveSel(); saveQty();
+  updateCard(id); renderBar();
+  if ($('#drawer').classList.contains('open')) renderDrawer();
+  if ($('#modalDetail').classList.contains('open') && detailId === id) syncDetailSelBtn();
+}
+function stepperHtml(id, n){
+  return `<div class="stepper" role="group" aria-label="Количество бутылок">
+    <button class="mini" data-dec="${id}" aria-label="Убавить количество" ${n <= 1 ? 'disabled' : ''}>−</button>
+    <b aria-live="polite">${n}</b>
+    <button class="mini" data-inc="${id}" aria-label="Прибавить количество">+</button>
+  </div>`;
+}
+/* перерисовать одну карточку сетки (бейдж ×N после изменения количества) */
+function updateCard(id){
+  const el = document.querySelector('#grid .card[data-id="' + String(id).replace(/"/g, '') + '"]');
+  const p = byId(id);
+  if (el && p) el.outerHTML = cardHtml(p);
+}
 function toggleSel(id){
   const i = selection.indexOf(id);
-  if (i >= 0) selection.splice(i, 1); else selection.push(id);
+  if (i >= 0){ selection.splice(i, 1); delete qty[id]; saveQty(); } else selection.push(id);
   saveSel(); renderGrid();
   if ($('#drawer').classList.contains('open')) renderDrawer();
   if ($('#modalDetail').classList.contains('open') && detailId === id) syncDetailSelBtn();
 }
 function selectedItems(){ return selection.map(byId).filter(Boolean); }
+/* выбранные позиции с количеством: строки, число позиций, бутылок и сумма */
+function selTotals(){
+  const lines = selectedItems().map(p => ({p, n: qtyOf(p.id)}));
+  return {
+    lines,
+    count: lines.length,
+    units: lines.reduce((s, l) => s + l.n, 0),
+    sum:   lines.reduce((s, l) => s + l.p.price * l.n, 0),
+    multi: lines.some(l => l.n > 1),
+  };
+}
 function renderBar(){
-  const items = selectedItems();
-  $('#bottomBar').classList.toggle('hidden', !items.length);
-  if (!items.length) return;
-  $('#selCount').textContent = `${items.length} ${plural(items.length,'позиция','позиции','позиций')}`;
-  $('#selSum').textContent = 'Σ ' + fmt(items.reduce((s,p) => s + p.price, 0));
+  const t = selTotals();
+  $('#bottomBar').classList.toggle('hidden', !t.count);
+  if (!t.count) return;
+  $('#selCount').textContent = `${t.count} ${plural(t.count,'позиция','позиции','позиций')}`;
+  $('#selSum').textContent = t.multi
+    ? `${t.units} ${plural(t.units,'бутылка','бутылки','бутылок')} · Σ ${fmt(t.sum)}`
+    : 'Σ ' + fmt(t.sum);
 }
 
 /* ================= шторка выбранных ================= */
 function renderDrawer(){
   const items = selectedItems();
-  $('#drawerList').innerHTML = items.length ? items.map((p, i) => `
-    <div class="row">
+  const meta = p => [p.volume, catName(p.category)].filter(Boolean).join(' · ');
+  $('#drawerList').innerHTML = items.length ? items.map((p, i) => {
+    const n = qtyOf(p.id), m = meta(p);
+    return `
+    <div class="row sel-row">
       ${p.img ? `<img src="${esc(p.img)}" alt="" onerror="this.style.display='none'">` : '<div style="width:46px;height:46px;border-radius:9px;background:var(--card2);flex:none"></div>'}
-      <div class="r-main"><div class="r-nm">${esc(p.name)}</div><div class="r-meta">${esc([p.volume, catName(p.category)].filter(Boolean).join(' · '))}</div></div>
-      <div class="r-pr">${fmt(p.price)}</div>
-      <div class="rbtns">
-        <button class="mini" data-mv="-1" data-i="${i}" ${i===0?'style="opacity:.3"':''}>↑</button>
-        <button class="mini" data-mv="1" data-i="${i}" ${i===items.length-1?'style="opacity:.3"':''}>↓</button>
-        <button class="mini" data-rm="${p.id}">✕</button>
+      <div class="r-main">
+        <div class="r-top"><div class="r-nm">${esc(p.name)}</div>
+          <button class="mini" data-rm="${p.id}" aria-label="Убрать из списка">✕</button>
+        </div>
+        <div class="r-mid">${m ? `<div class="r-meta">${esc(m)}</div>` : '<div class="r-meta"></div>'}<div class="r-pr">${fmt(p.price * n)}</div></div>
+        <div class="r-bot">${stepperHtml(p.id, n)}
+          <span class="r-unit">${n > 1 ? n + ' × ' + fmt(p.price) : ''}</span>
+          <div class="rbtns">
+            <button class="mini" data-mv="-1" data-i="${i}" aria-label="Выше в списке" ${i===0?'style="opacity:.3"':''}>↑</button>
+            <button class="mini" data-mv="1" data-i="${i}" aria-label="Ниже в списке" ${i===items.length-1?'style="opacity:.3"':''}>↓</button>
+          </div>
+        </div>
       </div>
-    </div>`).join('')
+    </div>`;
+  }).join('')
     : '<div style="color:var(--muted);text-align:center;padding:24px 0">Список пуст — отметьте позиции галочкой в каталоге</div>';
 }
 function moveSel(i, dir){
@@ -761,17 +954,23 @@ function openDetail(id){
 }
 function syncDetailSelBtn(){
   const p = byId(detailId); if (!p) return;
-  $('#btnDSel').textContent = selection.includes(detailId) ? 'Убрать из выбора' : 'Выбрать';
+  const sel = selection.includes(detailId), n = qtyOf(detailId);
+  $('#btnDSel').textContent = sel ? 'Убрать из выбора' : 'Выбрать';
+  const dq = $('#dQty');
+  dq.classList.toggle('hidden', !sel);
+  if (sel) dq.innerHTML = stepperHtml(detailId, n) +
+    `<span class="r-unit">${n > 1 ? `${n} × ${fmt(p.price)} = <b>${fmt(p.price * n)}</b>` : 'несколько бутылок — нажмите +'}</span>`;
 }
 /* ================= текст списка и копирование ================= */
+/* строка вида «2 × Название (0,5 л) — 13,00 € (по 6,50 €)»; для одной бутылки количество и цена за штуку не пишем */
 function listText(items){
-  if (items.length === 1){
-    const p = items[0];
-    return `${p.name}${p.volume ? ' (' + p.volume + ')' : ''} — ${fmt(p.price)}`;
-  }
-  const lines = items.map((p, i) => `${i+1}. ${p.name}${p.volume ? ' (' + p.volume + ')' : ''} — ${fmt(p.price)}`);
-  const sum = items.reduce((s, p) => s + p.price, 0);
-  return lines.join('\n') + `\n\nСумма: ${fmt(sum)}`;
+  const lines = items.map(p => ({p, n: qtyOf(p.id)}));
+  const line = (l, i) => `${lines.length > 1 ? (i + 1) + '. ' : ''}${l.n > 1 ? l.n + ' × ' : ''}${l.p.name}${l.p.volume ? ' (' + l.p.volume + ')' : ''} — ${fmt(l.p.price * l.n)}${l.n > 1 ? ' (по ' + fmt(l.p.price) + ')' : ''}`;
+  if (lines.length === 1) return line(lines[0], 0);
+  const sum = lines.reduce((s, l) => s + l.p.price * l.n, 0);
+  const units = lines.reduce((s, l) => s + l.n, 0);
+  return lines.map(line).join('\n') + `\n\nСумма: ${fmt(sum)}` +
+    (units > lines.length ? ` — ${units} ${plural(units,'бутылка','бутылки','бутылок')} в ${lines.length} ${plural(lines.length,'позиции','позициях','позициях')}` : '');
 }
 async function copyText(t){
   try { await navigator.clipboard.writeText(t); return true; }
@@ -925,7 +1124,8 @@ function removeItem(id, reason){
   overlay.edited[id] = { ...(overlay.edited[id] || {}), deleted: true, deleted_at: todayISO(), deleted_reason: reason || '' };
   if (!overlay.deleted.includes(id)) overlay.deleted.push(id);   // зеркало для старой версии приложения
   selection = selection.filter(x => x !== id);
-  saveSel();
+  delete qty[id];
+  saveSel(); saveQty();
 }
 function restoreItem(id){
   if (!byAnyId(id)) return;
@@ -1309,8 +1509,7 @@ function doSnapshot(shareIt){
 function resetLocal(){
   confirmAction('Убрать все локальные правки и вернуться к базовой версии? Помеченные удалёнными позиции на этом устройстве снова появятся, даты проверки сбросятся.', () => {
     overlay = {added: [], edited: {}, deleted: []};
-    selection = [];
-    saveOverlay(); saveSel(); renderGrid();
+    clearSel(); saveOverlay();
     closeModal('menuSheet');
     toast('Каталог сброшен к базовой версии');
   });
@@ -1327,46 +1526,75 @@ function updateMenuSub(){
 
 /* ================= обработчики ================= */
 function wireEvents(){
-  // поиск
+  // поиск: живой, с кнопкой очистки
   let qTimer = null;
+  const applySearch = () => { saveFilters(); renderGrid(); };
   $('#q').addEventListener('input', e => {
     clearTimeout(qTimer);
-    qTimer = setTimeout(() => { filters.q = e.target.value.trim(); saveFilters(); renderGrid(); }, 180);
+    filters.q = e.target.value.trim();
+    $('#qClear').classList.toggle('hidden', !filters.q);
+    qTimer = setTimeout(applySearch, 180);
   });
-  // панель фильтров
-  $('#btnFilters').addEventListener('click', () => {
-    const p = $('#filterPanel'); p.classList.toggle('hidden');
-    $('#btnFilters').classList.toggle('on', !p.classList.contains('hidden') || filtersActive());
+  $('#qClear').addEventListener('click', () => {
+    clearTimeout(qTimer);
+    filters.q = ''; $('#q').value = '';
+    applySearch(); $('#q').focus();
   });
-  const priceHandler = () => {
+  // «Поиск» на клавиатуре — убрать клавиатуру, чтобы увидеть результат целиком
+  $('#q').addEventListener('keydown', e => { if (e.key === 'Enter'){ clearTimeout(qTimer); applySearch(); e.target.blur(); } });
+  // фильтры: нижний лист, изменения применяются сразу, кнопка внизу показывает число результатов
+  $('#btnFilters').addEventListener('click', () => openModal('filterSheet'));
+  $('#btnApplyFilters').addEventListener('click', () => closeModal('filterSheet'));
+  const priceHandler = exclusive => {
     filters.pmin = parsePrice($('#priceMin').value);
     filters.pmax = parsePrice($('#priceMax').value);
-    saveFilters(); renderGrid(); syncPresets();
+    filters.pmaxx = !!exclusive;
+    saveFilters(); renderGrid();
   };
-  $('#priceMin').addEventListener('input', priceHandler);
-  $('#priceMax').addEventListener('input', priceHandler);
+  $('#priceMin').addEventListener('input', () => priceHandler(false));
+  $('#priceMax').addEventListener('input', () => priceHandler(false));
+  // пресеты работают как переключатели: «любая» снимает фильтр по цене
   $('#presetRow').addEventListener('click', e => {
     const b = e.target.closest('.preset'); if (!b) return;
-    const min = b.dataset.min, max = b.dataset.max;
-    const active = b.classList.contains('on');
-    $('#priceMin').value = active ? '' : min;
-    $('#priceMax').value = active ? '' : max;
-    priceHandler();
+    $('#priceMin').value = b.dataset.min;
+    $('#priceMax').value = b.dataset.max;
+    priceHandler(b.dataset.max !== '');
   });
-  function syncPresets(){
-    $$('#presetRow .preset').forEach(b => {
-      const on = String(filters.pmin ?? '') === b.dataset.min && String(filters.pmax ?? '') === b.dataset.max;
-      b.classList.toggle('on', on && b.dataset.min !== '');
-    });
-  }
   $('#sortSel').addEventListener('change', e => { filters.sort = e.target.value; saveFilters(); renderGrid(); });
-  const resetFilters = () => {
-    filters = {q: '', cats: [], pmin: null, pmax: null, sort: filters.sort};
-    $('#q').value = ''; $('#priceMin').value = ''; $('#priceMax').value = '';
-    saveFilters(); renderGrid(); syncPresets();
+  /* сброс цены и категорий; поиск остаётся (у него своя ✕), если не просят сбросить всё */
+  const resetFilters = withSearch => {
+    filters = {q: withSearch ? '' : filters.q, cats: [], pmin: null, pmax: null, pmaxx: false, sort: filters.sort};
+    if (withSearch) $('#q').value = '';
+    $('#priceMin').value = ''; $('#priceMax').value = '';
+    saveFilters(); renderGrid();
   };
-  $('#btnResetFilters').addEventListener('click', resetFilters);
-  $('#btnEmptyReset').addEventListener('click', resetFilters);
+  $('#btnResetFilters').addEventListener('click', () => resetFilters(false));
+  $('#btnEmptyReset').addEventListener('click', () => resetFilters(true));
+  // адресные выходы из пустого результата
+  $('#emptyAlt').addEventListener('click', e => {
+    const b = e.target.closest('[data-alt]'); if (!b) return;
+    if (b.dataset.alt === 'price'){ filters.pmin = null; filters.pmax = null; filters.pmaxx = false; $('#priceMin').value = ''; $('#priceMax').value = ''; }
+    else if (b.dataset.alt === 'cats') filters.cats = [];
+    else if (b.dataset.alt === 'q'){ filters.q = ''; $('#q').value = ''; }
+    saveFilters(); renderGrid();
+  });
+  // применённые фильтры под панелью сортировки
+  $('#activeFilters').addEventListener('click', e => {
+    const rc = e.target.closest('[data-rmcat]');
+    if (rc){ filters.cats = filters.cats.filter(c => c !== rc.dataset.rmcat); saveFilters(); renderGrid(); return; }
+    if (e.target.closest('[data-rmprice]')){
+      filters.pmin = null; filters.pmax = null; filters.pmaxx = false; $('#priceMin').value = ''; $('#priceMax').value = '';
+      saveFilters(); renderGrid(); return;
+    }
+    if (e.target.closest('#btnClearFilters')) resetFilters(false);
+  });
+  // экранная клавиатура (iOS уменьшает только видимое окно): лист с полями уходит вверх
+  if (window.visualViewport){
+    const vv = window.visualViewport;
+    const syncKb = () => document.body.classList.toggle('kb', vv.height < window.innerHeight * 0.85);
+    vv.addEventListener('resize', syncKb);
+    vv.addEventListener('scroll', syncKb);
+  }
   // категории
   $('#catChips').addEventListener('click', e => {
     const chip = e.target.closest('.chip'); if (!chip) return;
@@ -1394,9 +1622,15 @@ function wireEvents(){
   $('#btnShareSel').addEventListener('click', () => shareItems(selection));
   $('#btnListSel').addEventListener('click', () => shareTextOnly(selection));
   $('#btnDrawer').addEventListener('click', () => { renderDrawer(); openModal('drawer'); });
-  $('#btnClearSel').addEventListener('click', () => { selection = []; saveSel(); renderGrid(); });
+  $('#btnClearSel').addEventListener('click', clearSel);
   // шторка
   $('#drawerList').addEventListener('click', e => {
+    const st = e.target.closest('[data-inc],[data-dec]');
+    if (st){
+      const id = st.dataset.inc || st.dataset.dec;
+      setQty(id, qtyOf(id) + (st.dataset.inc ? 1 : -1));
+      return;
+    }
     const mv = e.target.closest('[data-mv]');
     if (mv){ moveSel(Number(mv.dataset.i), Number(mv.dataset.mv)); return; }
     const rm = e.target.closest('[data-rm]');
@@ -1408,9 +1642,14 @@ function wireEvents(){
     const ok = await copyText(listText(items));
     toast(ok ? 'Список без фото скопирован в буфер' : 'Не удалось скопировать');
   });
-  $('#btnDrawerClear').addEventListener('click', () => { selection = []; saveSel(); renderGrid(); renderDrawer(); });
+  $('#btnDrawerClear').addEventListener('click', () => { clearSel(); renderDrawer(); });
   // детальная карточка
   $('#btnDSel').addEventListener('click', () => { if (detailId) toggleSel(detailId); });
+  $('#dQty').addEventListener('click', e => {
+    const st = e.target.closest('[data-inc],[data-dec]'); if (!st) return;
+    const id = st.dataset.inc || st.dataset.dec;
+    setQty(id, qtyOf(id) + (st.dataset.inc ? 1 : -1));
+  });
   $('#btnDShare').addEventListener('click', () => { if (detailId) shareItems([detailId]); });
   $('#btnDEdit').addEventListener('click', () => { if (detailId){ closeModal('modalDetail'); openEdit({mode: 'edit', id: detailId}); } });
   // меню
@@ -1488,7 +1727,7 @@ function wireEvents(){
   $('#btnExpShare').addEventListener('click', () => doExport(true));
   $('#btnExpSingle').addEventListener('click', () => buildSingleFile());
   // модалки: клик по подложке и крестик
-  $$('.mwrap').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+  $$('.mwrap').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModal(m.id); }));
   $$('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
   // подсказка про установку
   $('#hintClose').addEventListener('click', () => {
@@ -1583,6 +1822,8 @@ function init(){
   $('#sortSel').value = filters.sort || 'cat-price';
   wireEvents();
   renderGrid();
+  // фильтры восстановлены после перезапуска — сказать об этом, иначе список «сам» оказался коротким
+  if (filterCount() || filters.q) toast('Восстановлены фильтры (' + filterCount() + ')' + (filters.q ? ' и поиск' : '') + ' — сбросить можно под списком');
   // подсказка об установке (не в standalone-режиме)
   const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
   if (!standalone && /^https?:$/.test(location.protocol) && !LS.get(LS_HINT, false)){

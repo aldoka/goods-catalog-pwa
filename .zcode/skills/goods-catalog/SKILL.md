@@ -65,7 +65,7 @@ description: >
    `data.js` в репо всегда ДЕМО (plaintext реальных цен в публичном репо
    быть не должно).
 3. Если менялись файлы оболочки (index.html, sw.js, manifest) — поднять
-   `const VERSION` в начале `sw.js` (сейчас `gcp-v2` → `gcp-v3`), иначе iPhone
+   `const VERSION` в начале `sw.js` (сейчас `gcp-v3` → `gcp-v4`), иначе iPhone
    продолжит работать со старым кэшем. Замена только `catalog.enc`/фото
    версии не требует (networkFirst).
 4. `id` существующих позиций не менять (на них завязаны proposal-операции
