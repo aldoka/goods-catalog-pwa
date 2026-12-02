@@ -1,0 +1,263 @@
+# -*- coding: utf-8 -*-
+"""Сопоставление распознанного с каталогом (catalog_match)."""
+from argparse import Namespace
+
+import catalog_match as cm
+from conftest import item, ops
+
+
+# --- нормализация ---------------------------------------------------------------
+
+def test_normalize_name_drops_volume_case_and_diacritics():
+    assert cm.normalize_name("Jack Daniel's 0.7 л") == cm.normalize_name('jack daniels 700ml') == 'jack daniels'
+    assert cm.normalize_name('Rémy Martin VSOP') == 'remy martin vsop'
+    assert cm.normalize_name('Chivas Regal 12 лет') == 'chivas regal 12'
+    assert cm.normalize_name('Havana Club Añejo 7 Años') == 'havana club anejo 7'   # «Años» — как «лет»
+    assert cm.normalize_name('The Glenlivet 12 Year Old') == 'glenlivet 12'
+    assert cm.normalize_name('') == ''
+
+
+def test_volume_ml_units():
+    assert cm.volume_ml('0,7 л') == 700
+    assert cm.volume_ml('70cl') == 700
+    assert cm.volume_ml('700 ml') == 700
+    assert cm.volume_ml('0.7L') == 700
+    assert cm.volume_ml('1 л') == 1000
+    assert cm.volume_ml('50мл') == 50
+    assert cm.volume_ml('200 шт') is None
+    assert cm.volume_ml('') is None
+    assert cm.volume_ml(None) is None
+
+
+def test_ages_and_digits():
+    assert cm.ages('chivas regal 12') == {12}
+    assert cm.ages('absolut') == set()
+    assert cm.digits('12-34 56') == '123456'
+    assert cm.digits(None) is None
+
+
+def test_suggest_id_unique_and_translit():
+    assert cm.suggest_id('Jameson Irish Whiskey', {'v1'}) == 'jameson-irish-whiskey'
+    assert cm.suggest_id('Jameson Irish Whiskey', {'jameson-irish-whiskey'}) == 'jameson-irish-whiskey-2'
+    assert cm.suggest_id('Русский стандарт', set()) == 'russkii-standart'
+    assert cm.suggest_id('!!!', set()) == 'item'
+
+
+def test_name_similarity_containment():
+    a, b = cm.normalize_name("Jack Daniel's Tennessee Whiskey"), cm.normalize_name('Jack Daniels 0.7')
+    assert cm.name_similarity(a, b) >= 0.86
+    assert cm.name_similarity('', b) == 0.0
+    assert cm.name_similarity(a, a) == 1.0
+
+
+def test_score_penalties():
+    prod = {'name': 'Absolut Vodka', 'volume': '1 л', 'category': 'vodka'}
+    assert cm.score_item(item('Absolut Vodka', '1 л'), prod)[0] == 1.0
+    s_vol, notes = cm.score_item(item('Absolut Vodka', '0.7 л'), prod)
+    assert s_vol < 0.8 and 'volume_mismatch' in notes
+    s_cat, notes = cm.score_item(item('Absolut Vodka', '1 л', category='rum'), prod)
+    assert 'category_mismatch' in notes and s_cat < 1.0
+    aged = {'name': 'Chivas Regal 12 лет', 'volume': '0.7 л'}
+    assert 'age_mismatch' in cm.score_item(item('Chivas Regal 18 лет', '0.7 л'), aged)[1]
+
+
+def test_score_code_wins_and_conflicts():
+    with_code = {'name': 'Grey Goose', 'volume': '1 л', 'code': '7654321'}
+    assert cm.score_item(item('Grey Goose VX', '1 л', code='7654321'), with_code)[0] == 1.0
+    s, notes = cm.score_item(item('Grey Goose', '1 л', code='1111111'), with_code)
+    assert 'code_conflict' in notes and s < 1.0
+    s, notes = cm.score_item(item('Totally Different Thing', '1 л', code='7654321'), with_code)
+    assert 'code_name_conflict' in notes and s < 0.5
+
+
+def test_decide_thresholds():
+    assert cm.decide(1.0, 0.3) == 'certain'
+    assert cm.decide(0.9, 0.5) == 'certain'
+    assert cm.decide(0.9, 0.85) == 'ambiguous'
+    assert cm.decide(0.7, 0.1) == 'ambiguous'
+    assert cm.decide(0.5, 0.1) == 'none'
+
+
+# --- полный прогон на фикстурах --------------------------------------------------
+
+def test_fixture_run_groups(snap, proposal):
+    s = proposal['summary']
+    assert (s['price'], s['restore'], s['new'], s['update'], s['remove'], s['seen']) == (1, 1, 1, 1, 2, 1)
+    assert proposal['version'] == 2 and proposal['created'] == '2026-12-02'
+    assert proposal['snapshot_taken_at'] == '2026-12-02'
+    assert [o['id'] for o in ops(proposal, 'price')] == ['v1']
+    assert ops(proposal, 'restore')[0]['id'] == 'v7'
+    assert ops(proposal, 'new')[0]['name'] == 'Glenfiddich 12'
+
+
+def test_fixture_price_change_and_merged_evidence(snap, proposal):
+    p = ops(proposal, 'price')[0]
+    assert (p['price'], p['old_price'], p['confidence'], p['accept']) == (33.5, 31.5, 'high', True)
+    assert len(p['evidence']) == 2            # одна позиция на двух фото — одна операция
+    assert {e['photo'] for e in p['evidence']} == {'shelf1.jpg', 'shelf2.jpg'}
+    assert not p.get('issues')
+
+
+def test_fixture_seen_only_for_clean_matches(snap, proposal):
+    assert proposal['seen'] == {'date': '2026-12-02', 'ids': ['v3'], 'accept': True}
+
+
+def test_fixture_restore_from_deleted(snap, proposal):
+    r = ops(proposal, 'restore')[0]
+    assert r['name'] == 'Bacardi Carta Blanca' and r['accept'] and r['confidence'] == 'high'
+    assert (r['price'], r['old_price']) == (17.9, 16.9)
+
+
+def test_fixture_medium_low_are_unchecked(snap, proposal):
+    new = ops(proposal, 'new')[0]
+    assert new['confidence'] == 'medium' and new['accept'] is False
+    assert new['issues'][0]['kind'] == 'price_unclear' and new['price'] == 89.9
+    upd = ops(proposal, 'update')[0]
+    assert upd['id'] == 'v6' and upd['confidence'] == 'low' and upd['accept'] is False
+    assert [i['kind'] for i in upd['issues']] == ['price_unknown']    # дубль замечания убран
+
+
+def test_fixture_removals_scoped_and_never_accepted(snap, proposal):
+    rem = ops(proposal, 'remove')
+    assert sorted(o['id'] for o in rem) == ['v2', 'v4']       # только снятая категория whiskey
+    assert all(o['accept'] is False for o in rem)
+    assert all(i['kind'] == 'coverage_doubt' for o in rem for i in o['issues'])   # 2 из 4 — слишком много
+    assert all(o['confidence'] == 'medium' for o in rem)
+    assert 'Водка' in proposal['note'] and 'Ром' in proposal['note']
+
+
+# --- отдельные сценарии ----------------------------------------------------------
+
+def run(snap, items, coverage=None):
+    ex = {'created': '2026-12-02', 'items': items}
+    if coverage is not None:
+        ex['coverage'] = coverage
+    return cm.build_proposal(ex, snap)
+
+
+def test_same_brand_other_volume_is_flagged_not_guessed(snap):
+    prop, rep = run(snap, [item('Absolut Vodka', '0.7 л', 15.9)], {'complete': True})   # цена та же — править нечего
+    upd = ops(prop, 'update')[0]
+    assert upd['id'] == 'v5' and upd['confidence'] == 'medium' and upd['accept'] is False
+    assert 'volume_mismatch' in [i['kind'] for i in upd['issues']]
+    assert not ops(prop, 'new')
+
+
+def test_ambiguous_match_lists_candidates_and_holds_removal(snap):
+    prop, rep = run(snap, [item('Chivas Regal', '0.7 л', 30.5)], {'complete': True})
+    upd = ops(prop, 'update')[0]
+    amb = [i for i in upd['issues'] if i['kind'] == 'match_ambiguous'][0]
+    assert upd['id'] == 'v3' and 'v4' in amb['candidates'] and 'v3' not in amb['candidates']
+    assert upd['confidence'] == 'medium' and upd['accept'] is False
+    assert rep['hold_ids'] == ['v4']
+    removed = [o['id'] for o in ops(prop, 'remove')]
+    assert 'v3' not in removed and 'v4' not in removed and 'v1' in removed
+
+
+def test_code_match_is_exact(snap):
+    prop, _ = run(snap, [item('Grey Goose VX', '1 л', 32.9, code='7654321')], {'complete': True})
+    assert prop['seen']['ids'] == ['v6'] and not ops(prop, 'new')
+
+
+def test_price_outlier_is_flagged(snap):
+    prop, _ = run(snap, [item('Johnnie Walker Black Label', '0.7 л', 60.0)], {'complete': True})
+    p = ops(prop, 'price')[0]
+    assert p['confidence'] == 'medium' and p['accept'] is False
+    assert [i['kind'] for i in p['issues']] == ['price_outlier']
+    assert '+77%' in p['issues'][0]['note']
+
+
+def test_moderate_price_change_is_fine(snap):
+    prop, _ = run(snap, [item('Johnnie Walker Black Label', '0.7 л', 39.9)], {'complete': True})
+    p = ops(prop, 'price')[0]
+    assert p['confidence'] == 'high' and p['accept'] is True and not p.get('issues')
+
+
+def test_duplicate_with_conflicting_prices(snap):
+    prop, _ = run(snap, [item('Absolut Vodka', '1 л', 15.9), item('ABSOLUT VODKA 1L', price=16.9)])
+    upd = ops(prop, 'update')[0]
+    assert upd['id'] == 'v5' and upd['confidence'] == 'low' and 'price' not in upd
+    conflict = [i for i in upd['issues'] if i['kind'] == 'duplicate_price_conflict'][0]
+    assert conflict['alternatives'] == [15.9, 16.9]
+    assert 'price_unknown' not in [i['kind'] for i in upd['issues']]
+
+
+def test_same_price_duplicates_are_merged(snap):
+    prop, _ = run(snap, [item('Absolut Vodka', '1 л', 15.9), item('Absolut Vodka', '1 л', 15.9, conf='high')])
+    assert prop['seen']['ids'] == ['v5'] and len(prop['items']) == 0
+
+
+def test_low_confidence_is_not_seen(snap):
+    prop, _ = run(snap, [item('Absolut Vodka', '1 л', 15.9, conf='low')])
+    upd = ops(prop, 'update')[0]
+    assert upd['confidence'] == 'low' and upd['accept'] is False and not prop.get('seen')
+
+
+def test_missing_confidence_defaults_to_medium(snap):
+    prop, _ = run(snap, [{'name': 'Absolut Vodka', 'volume': '1 л', 'price': 15.9}])
+    upd = ops(prop, 'update')[0]
+    assert upd['confidence'] == 'medium'
+    assert 'confidence_missing' in [i['kind'] for i in upd['issues']]
+
+
+def test_unreadable_price_keeps_alternatives(snap):
+    prop, _ = run(snap, [item('Havana Club 7', '0.7 л', None, conf='low',
+                              issues=[{'kind': 'price_unclear', 'alternatives': [22.5, 28.5], 'note': 'размыто'}])])
+    upd = ops(prop, 'update')[0]
+    assert upd['id'] == 'v8' and upd['confidence'] == 'low'
+    assert [i['kind'] for i in upd['issues']] == ['price_unknown', 'price_unclear']
+
+
+def test_new_item_fields_and_id(snap):
+    prop, _ = run(snap, [item('Jameson Irish Whiskey', '0.7 л', 21.9, country='Ирландия', category='whiskey',
+                              code='1234567', code_confidence='high')])
+    new = ops(prop, 'new')[0]
+    assert new['id'] == 'jameson-irish-whiskey' and new['accept'] and new['confidence'] == 'high'
+    assert (new['category'], new['country'], new['code']) == ('whiskey', 'Ирландия', '1234567')
+
+
+def test_new_without_price_or_name_is_unchecked(snap):
+    prop, _ = run(snap, [item('Mystery Bottle', '0.7 л', None), item('', '0.7 л', 10.0)])
+    low = [o for o in ops(prop, 'new') if o['name'] == 'Mystery Bottle'][0]
+    assert low['accept'] is False and 'price' not in low
+    assert 'price_unknown' in [i['kind'] for i in low['issues']]
+    nameless = [o for o in ops(prop, 'new') if o['name'] == 'Без названия'][0]
+    assert nameless['confidence'] == 'low'
+
+
+def test_currency_other_than_eur_is_flagged(snap):
+    prop, _ = run(snap, [item('Jameson Irish Whiskey', '0.7 л', 21.9, currency='USD')])
+    new = ops(prop, 'new')[0]
+    assert new['accept'] is False and 'currency' in [i['kind'] for i in new['issues']]
+
+
+def test_coverage_complete_proposes_all_unseen(snap):
+    prop, _ = run(snap, [item('Jack Daniel\'s Tennessee Whiskey', '0.7 л', 31.5)], {'complete': True})
+    rem = {o['id']: o for o in ops(prop, 'remove')}
+    assert sorted(rem) == ['v2', 'v3', 'v4', 'v5', 'v6', 'v8']      # v7 уже удалён — не предлагается
+    assert all(o['accept'] is False for o in rem.values())
+    assert rem['v8']['confidence'] == 'high'                          # 1 из 1 в роме — без сомнения
+    assert rem['v2']['confidence'] == 'medium'                        # 3 из 4 в виски — слишком много
+    assert rem['v2']['issues'][0]['kind'] == 'coverage_doubt'
+
+
+def test_coverage_inferred_when_missing(snap):
+    whiskey = [item(n, '0.7 л', 30.5) for n in ("Jack Daniel's Tennessee Whiskey", 'Johnnie Walker Black Label',
+                                                'Chivas Regal 12', 'Chivas Regal 18')]
+    prop, rep = run(snap, whiskey)
+    assert rep['coverage_inferred'] is True
+    assert prop['coverage']['categories'] == ['whiskey']
+    assert rep['not_covered_categories'] == ['vodka', 'rum']
+    assert ops(prop, 'remove') == []            # виски сняты и все найдены; водка и ром не сняты — не трогаем
+
+
+def test_coverage_inferred_removals_are_flagged(snap):
+    prop, rep = run(snap, [item("Jack Daniel's Tennessee Whiskey", '0.7 л', 31.5)])
+    # одна водка из двух найдена → 50% < 70%: водка не считается снятой полностью
+    prop2, rep2 = run(snap, [item("Jack Daniel's Tennessee Whiskey", '0.7 л', 31.5), item('Absolut Vodka', '1 л', 15.9),
+                             item('Grey Goose', '1 л', 32.9)])
+    v6 = [o for o in ops(prop2, 'remove') if o['id'] == 'v6']
+    assert prop['coverage']['categories'] == [] and not ops(prop, 'remove')
+    assert not v6                                   # обе водки найдены — удалять нечего
+    rum = [o for o in ops(prop2, 'remove') if o['id'] == 'v8']
+    assert not rum and rep2['not_covered_categories'] == ['whiskey', 'rum']

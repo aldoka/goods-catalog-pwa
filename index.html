@@ -195,6 +195,37 @@
   .diff-edit{font-size:12px; color:var(--gold2); border-bottom:1px dotted var(--gold); margin-top:4px; display:inline-block}
   .note{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:9px 12px; font-size:12.5px; color:var(--muted); margin-bottom:12px}
 
+  /* diff: пакетный выбор, уверенность, пояснения */
+  .diff-tools{display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:10px}
+  .diff-tools .btn.small{padding:6px 10px; font-size:12.5px}
+  .diff-tools .cnt{font-size:12.5px; color:var(--muted); margin-left:auto}
+  .diff-group h3{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .diff-group h3 .chk{margin:0; flex:none}
+  .diff-group h3 .g-label{flex:none; min-width:0}
+  .diff-group .warn-n{font-weight:400; color:var(--gold2); font-size:11.5px; white-space:nowrap; margin-left:auto}
+  .conf{display:inline-block; font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:999px; margin-left:6px; vertical-align:middle; letter-spacing:.2px; white-space:nowrap}
+  .conf.medium{background:rgba(217,169,78,.14); color:var(--gold2); border:1px solid rgba(217,169,78,.5)}
+  .conf.low{background:rgba(224,108,95,.14); color:var(--danger); border:1px solid rgba(224,108,95,.5)}
+  /* пояснение: на телефоне картинка над текстом, на широком экране — рядом */
+  .ev{margin-top:8px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:8px}
+  .ev img{display:block; max-width:100%; width:auto; max-height:280px; border-radius:7px; align-self:flex-start; object-fit:contain}
+  .ev .ev-t{min-width:0; font-size:12.5px; color:var(--text); overflow-wrap:anywhere}
+  .ev .ev-t .k{color:var(--danger)}
+  .ev .ev-t .k.soft{color:var(--gold2)}
+  .ev .ev-t .ph{color:var(--muted); font-size:11.5px; margin-top:5px}
+  @media (min-width:700px){
+    .ev{flex-direction:row; gap:10px}
+    .ev img{flex:0 0 52%; width:52%; max-width:340px; max-height:260px; object-fit:contain}
+    .ev .ev-t{flex:1 1 0}
+  }
+  /* полноэкранный просмотр пояснения: карточка широкая, поэтому даём 2× и прокрутку пальцем */
+  #imgZoom{position:fixed; inset:0; z-index:90; background:rgba(5,8,15,.94); display:flex; align-items:flex-start; justify-content:flex-start; padding:10px; overflow:auto; -webkit-overflow-scrolling:touch; cursor:zoom-out}
+  #imgZoom img{max-width:none; width:200%; height:auto; border-radius:8px}
+  #pasteArea{width:100%; min-height:110px; font-size:12px; font-family:ui-monospace, Menlo, Consolas, monospace; margin-top:10px; display:block}
+  .del-row .r-meta{color:var(--danger)}
+  .del-row .rbtns .btn{white-space:nowrap}
+  .d-seen{color:var(--muted); font-size:12.5px; margin-top:6px}
+
   /* меню */
   .menu-item{display:flex; align-items:center; gap:12px; width:100%; padding:13px 6px; border-bottom:1px solid var(--line); font-size:14.5px; text-align:left}
   .menu-item:last-child{border-bottom:none}
@@ -332,6 +363,7 @@
       <div class="d-name" id="dName"></div>
       <div class="d-price" id="dPrice"></div>
       <div class="d-meta" id="dMeta"></div>
+      <div class="d-seen" id="dSeen"></div>
       <div class="d-actions">
         <button class="btn" id="btnDSel">Выбрать</button>
         <button class="btn primary" id="btnDShare">Поделиться ↗</button>
@@ -370,6 +402,10 @@
         <input id="fCountry" type="text" placeholder="например Франция">
       </div>
       <div class="frow">
+        <label>Артикул (необязательно)</label>
+        <input id="fCode" type="text" inputmode="numeric" placeholder="код с ценника, если есть">
+      </div>
+      <div class="frow">
         <label>Фото</label>
         <div class="img-edit">
           <img class="preview" id="fImgPreview" alt="" style="display:none">
@@ -398,11 +434,14 @@
       <button class="xbtn" data-close="modalDiff">✕</button>
     </div>
     <div class="sh-body">
-      <div id="diffIntro" class="note">Файл предложения ещё не загружен. Нажмите «Загрузить файл» и выберите update-proposal.json из папки «Загрузки» или «Файлы».</div>
+      <div id="diffIntro" class="note">Файл предложения ещё не загружен. Нажмите «Загрузить файл» и выберите update-proposal.json из папки «Загрузки» или «Файлы» — либо скопируйте JSON из чата и нажмите «Вставить из буфера».</div>
       <div id="diffContent" class="hidden"></div>
+      <textarea id="pasteArea" class="hidden" placeholder="Вставьте сюда текст предложения (долгое нажатие → «Вставить») и нажмите «Разобрать текст»"></textarea>
     </div>
     <div class="sh-foot">
       <button class="btn small" id="btnDiffLoad">Загрузить файл…</button>
+      <button class="btn small" id="btnDiffPaste">Вставить из буфера</button>
+      <button class="btn small hidden" id="btnDiffParse">Разобрать текст</button>
       <button class="btn small primary hidden" id="btnDiffApply">Применить</button>
       <input type="file" id="importFile" accept=".json,application/json" class="hidden">
     </div>
@@ -417,7 +456,7 @@
       <button class="xbtn" data-close="modalExport">✕</button>
     </div>
     <div class="sh-body help">
-      <p>Экспорт сохранит <b>текущее состояние каталога</b> (база + все ваши локальные правки) в файл <b>data.js</b>. Замените им файл на хостинге — и обновление увидят все устройства.</p>
+      <p>Экспорт сохранит <b>текущее состояние каталога</b> (база + все ваши локальные правки, включая помеченные удалёнными и даты проверки) в файл <b>data.js</b>. Замените им файл на хостинге — и обновление увидят все устройства.</p>
       <p style="display:flex; align-items:center; gap:8px"><input type="checkbox" id="expClean" style="width:18px;height:18px;accent-color:var(--gold)"> <span>После экспорта очистить локальные правки (рекомендуется, если уже загрузили файл на хостинг)</span></p>
       <p style="margin-top:6px"><button class="btn small" id="btnExpSingle">Собрать копию одним файлом</button></p>
       <p style="font-size:12.5px; color:var(--muted); margin-top:-2px">Автономный HTML: данные и все фото встроены в один файл. Скиньте его в Telegram или на почту — откроется в любом браузере без интернета и без хостинга.</p>
@@ -440,6 +479,8 @@
       <button class="menu-item" id="mAdd"><span class="mi-ico">＋</span><span>Добавить позицию<span class="mi-sub">название, цена, фото из галереи</span></span></button>
       <button class="menu-item" id="mImport"><span class="mi-ico">📥</span><span>Импорт предложения<span class="mi-sub">update-proposal.json от ассистента: diff-обзор перед применением</span></span></button>
       <button class="menu-item" id="mExport"><span class="mi-ico">📤</span><span>Экспорт data.js<span class="mi-sub">сохранить каталог со всеми правками в файл</span></span></button>
+      <button class="menu-item" id="mSnapshot"><span class="mi-ico">🧾</span><span>Снимок для ассистента<span class="mi-sub">catalog-snapshot.json — приложить в чате к фото витрин</span></span></button>
+      <button class="menu-item" id="mDeleted"><span class="mi-ico">🗑</span><span>Удалённые позиции<span class="mi-sub" id="deletedSub">пусто</span></span></button>
       <button class="menu-item" id="mHelp"><span class="mi-ico">❓</span><span>Как пользоваться<span class="mi-sub">краткая инструкция</span></span></button>
       <button class="menu-item" id="mReset"><span class="mi-ico">↺</span><span>Сбросить локальные правки<span class="mi-sub" id="resetSub">вернуться к базовой версии data.js</span></span></button>
     </div>
@@ -458,7 +499,9 @@
       <p>Отметьте позиции галочкой, внизу нажмите <b>«Telegram ↗»</b> — откроется системное меню iPhone, выберите чат (себе в «Избранное» или другу). Уедут фото + названия + цены. Кнопка <b>«Без фото ↗»</b> отправляет чистый список с суммой тем же системным меню (если отправка недоступна — копирует в буфер обмена).</p>
       <p>В «Списке ▾» можно менять порядок позиций стрелками — в каком порядке покажете, в таком и уйдёт сообщение.</p>
       <h4>Обновление каталога</h4>
-      <p><b>Через ассистента:</b> пришлите в чат фото витрин — получите файл update-proposal.json. Затем здесь: ☰ → «Импорт предложения». Приложение сравнит его с текущим каталогом и покажет diff: новые позиции, изменения цен и позиции, которых больше нет на витрине. Каждое изменение можно принять (галочка), поправить («править») или отклонить (снять галочку), затем «Применить».</p>
+      <p><b>Через ассистента:</b> ☰ → «Снимок для ассистента» — сохраните файл и приложите его в чате вместе с фото витрин. Получите update-proposal.json. Затем здесь: ☰ → «Импорт предложения» (файлом или «Вставить из буфера», если JSON скопирован из чата). Приложение покажет изменения по группам: новые, восстановленные, цены, правки, «проверено без изменений» и позиции, которых нет на витрине.</p>
+      <p>Пометка <b>«⚠ проверьте»</b> или <b>«✖ нечитаемо»</b> — ассистент не уверен: под строкой раскрыто пояснение и фрагмент фото с выделенным местом. Такие позиции по умолчанию не отмечены. Кнопки «Все», «Надёжные», «Снять всё» и галочка в заголовке группы отмечают сразу несколько. Каждое изменение можно поправить («правка») или отклонить (снять галочку), затем «Применить».</p>
+      <p><b>Удаление — мягкое:</b> позиция скрывается из каталога, но остаётся в базе (☰ → «Удалённые позиции», там же её можно восстановить). Если товар вернётся на витрину, ассистент предложит восстановить его со старыми данными.</p>
       <p><b>Вручную:</b> ☰ → «Добавить позицию» или «Изменить» в карточке. Все правки хранятся на телефоне. Когда удобно — ☰ → «Экспорт data.js» и замените файл на хостинге, чтобы правки стали основной базой.</p>
       <h4>Установка на iPhone</h4>
       <p>Откройте адрес каталога в Safari → «Поделиться» → <b>«На экран „Домой“»</b>. Приложение работает офлайн: всё (включая фото) сохраняется при первом открытии.</p>
@@ -466,6 +509,39 @@
   </div>
 </div>
 
+<!-- удалённые позиции (мягкое удаление) -->
+<div class="mwrap" id="modalDeleted">
+  <div class="sheet">
+    <div class="sh-head">
+      <h2>Удалённые позиции</h2>
+      <button class="xbtn" data-close="modalDeleted">✕</button>
+    </div>
+    <div class="sh-body">
+      <div class="note">Здесь товары, которых не оказалось на витрине. Они скрыты из каталога, но остаются в базе: если товар вернётся, ассистент предложит восстановить его со старыми данными.</div>
+      <div id="deletedList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- снимок каталога для ассистента -->
+<div class="mwrap" id="modalSnapshot">
+  <div class="sheet">
+    <div class="sh-head">
+      <h2>Снимок для ассистента</h2>
+      <button class="xbtn" data-close="modalSnapshot">✕</button>
+    </div>
+    <div class="sh-body help">
+      <p>Файл <b>catalog-snapshot.json</b> — текущий каталог целиком (база + правки на этом устройстве), без фото. Приложите его в чате к фото витрин: ассистент сравнит витрину с этим списком и подготовит предложение обновления.</p>
+      <p style="font-size:12.5px; color:var(--muted)">Файл содержит цены в открытом виде — передавайте только своему ассистенту.</p>
+    </div>
+    <div class="sh-foot">
+      <button class="btn small" id="btnSnapShare">Поделиться файлом</button>
+      <button class="btn small primary" id="btnSnapDown">Скачать снимок</button>
+    </div>
+  </div>
+</div>
+
+<div id="imgZoom" class="hidden" aria-label="Пояснение увеличено — нажмите, чтобы закрыть"><img alt=""></div>
 <div id="toast"></div>
 
 <!-- пароль-гейт: виден, пока catalog.enc не расшифрован -->
@@ -517,32 +593,46 @@ let overlay  = LS.get(LS_OVERLAY, {added:[], edited:{}, deleted:[]});
 overlay.added  = overlay.added  || [];
 overlay.edited = overlay.edited || {};
 overlay.deleted= overlay.deleted|| [];
+// в старых версиях удаление было списком id — превращаем в мягкий флаг, чтобы позицию можно было восстановить
+overlay.deleted.forEach(id => { overlay.edited[id] = { ...(overlay.edited[id] || {}), deleted: true }; });
 let selection = LS.get(LS_SEL, []);
 let filters   = LS.get(LS_FILT, {q:'', cats:[], pmin:null, pmax:null, sort:'cat-price'});
 let proposal = null;      // загруженное предложение обновления
 let detailId = null;      // открытая в модалке позиция
 let editCtx  = null;      // контекст формы редактирования
 let editImgData = undefined; // undefined — фото не трогали; null/строка dataURI — новое значение
-let _cat = null;
+let _cat = null, _all = null;
 
-function invalidate(){ _cat = null; }
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const isISODate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+const fmtDate = iso => isISODate(iso) ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : String(iso || '');
+
+function invalidate(){ _cat = null; _all = null; }
+/* все позиции: база + добавленные на устройстве + правки поверх (включая помеченные удалёнными) */
+function allProducts(){
+  if (_all) return _all;
+  const map = new Map(base.products.map(p => [p.id, {...p}]));
+  overlay.added.forEach(p => map.set(p.id, {...p}));
+  Object.entries(overlay.edited).forEach(([id, ch]) => { if (map.has(id)) map.set(id, {...map.get(id), ...ch}); });
+  _all = [...map.values()];
+  return _all;
+}
+/* видимый каталог — без помеченных удалёнными */
 function catalog(){
   if (_cat) return _cat;
-  const map = new Map(base.products.map(p => [p.id, {...p}]));
-  overlay.deleted.forEach(id => map.delete(id));
-  Object.entries(overlay.edited).forEach(([id, ch]) => { if (map.has(id)) map.set(id, {...map.get(id), ...ch}); });
-  overlay.added.forEach(p => map.set(p.id, {...p}));
-  _cat = [...map.values()];
+  _cat = allProducts().filter(p => !p.deleted);
   return _cat;
 }
 function byId(id){ return catalog().find(p => p.id === id); }
+function byAnyId(id){ return allProducts().find(p => p.id === id); }
+function deletedItems(){ return allProducts().filter(p => p.deleted); }
 const catName = id => (base.categories.find(c => c.id === id) || {}).name || id || '—';
 const validCat = c => base.categories.some(x => x.id === c) ? c : 'other';
 
 function saveOverlay(){ LS.set(LS_OVERLAY, overlay); invalidate(); updateMenuSub(); }
 function saveSel(){ LS.set(LS_SEL, selection); }
 function saveFilters(){ LS.set(LS_FILT, filters); }
-function localEditsCount(){ return overlay.added.length + Object.keys(overlay.edited).length + overlay.deleted.length; }
+function localEditsCount(){ return overlay.added.length + Object.keys(overlay.edited).length; }
 
 /* ================= фильтрация и сортировка ================= */
 function filteredProducts(){
@@ -577,9 +667,15 @@ function renderChips(){
   }
   $('#catChips').innerHTML = html;
 }
+/* правка видима в карточке (дата проверки сама по себе «карандаш» не зажигает) */
+const VISIBLE_FIELDS = ['name','price','volume','country','category','img','code'];
+function isLocalEdit(id){
+  const e = overlay.edited[id] || {};
+  return overlay.added.some(x => x.id === id) || VISIBLE_FIELDS.some(k => k in e);
+}
 function cardHtml(p){
   const sel = selection.includes(p.id);
-  const edited = !!(overlay.edited[p.id]) || overlay.added.some(x => x.id === p.id);
+  const edited = isLocalEdit(p.id);
   const img = p.img ? `<img loading="lazy" src="${esc(p.img)}" alt="${esc(p.name)}">`
                     : `<div class="nophoto">нет фото</div>`;
   return `<div class="card ${sel?'sel':''}" data-id="${p.id}">
@@ -658,7 +754,8 @@ function openDetail(id){
   else { di.removeAttribute('src'); di.style.display = 'none'; }
   $('#dName').textContent = p.name;
   $('#dPrice').textContent = fmt(p.price);
-  $('#dMeta').textContent = [p.volume, p.country, catName(p.category)].filter(Boolean).join(' · ');
+  $('#dMeta').textContent = [p.volume, p.country, catName(p.category), p.code ? 'арт. ' + p.code : ''].filter(Boolean).join(' · ');
+  $('#dSeen').textContent = p.seen_at ? 'Проверено по фото витрины: ' + fmtDate(p.seen_at) : 'По фото витрины ещё не проверялось';
   syncDetailSelBtn();
   openModal('modalDetail');
 }
@@ -756,6 +853,7 @@ function openEdit(ctx){
   $('#fPrice').value = p.price != null ? String(p.price).replace('.', ',') : '';
   $('#fVol').value = p.volume || '';
   $('#fCountry').value = p.country || '';
+  $('#fCode').value = p.code || '';
   const prev = $('#fImgPreview'), none = $('#fImgNone');
   if (p.img){ prev.src = p.img; prev.style.display = ''; none.style.display = 'none'; }
   else { prev.removeAttribute('src'); prev.style.display = 'none'; none.style.display = ''; }
@@ -788,6 +886,7 @@ $('#btnFSave').addEventListener('click', () => {
     category: validCat($('#fCat').value),
     volume: $('#fVol').value.trim(),
     country: $('#fCountry').value.trim(),
+    code: $('#fCode').value.trim(),
   };
   if (editImgData !== undefined) fields.img = editImgData;
   if (editCtx.mode === 'new'){
@@ -798,8 +897,12 @@ $('#btnFSave').addEventListener('click', () => {
     toast('Изменения сохранены');
   } else {
     Object.assign(editCtx.item, fields);
-    if (proposal) renderDiff();
-    toast('Предложение скорректировано');
+    if (proposal){
+      const row = proposal.items.find(r => r.fields === editCtx.item);
+      if (row && APPLY_OPS.includes(row.op)) row.apply = true;     // поправили вручную — отмечаем к применению
+      renderDiff();
+    }
+    toast('Предложение скорректировано и отмечено к применению');
   }
   saveOverlay(); renderGrid();
   if ($('#modalDetail').classList.contains('open') && detailId) openDetail(detailId);
@@ -808,147 +911,299 @@ $('#btnFSave').addEventListener('click', () => {
 $('#btnFDelete').addEventListener('click', () => {
   if (!editCtx || editCtx.mode !== 'edit') return;
   const p = byId(editCtx.id); if (!p) return;
-  confirmAction(`Удалить позицию «${p.name}» из каталога?`, () => {
-    removeItem(editCtx.id);
+  confirmAction(`Убрать позицию «${p.name}» из каталога? Её можно будет восстановить в «Удалённых позициях».`, () => {
+    removeItem(editCtx.id, 'удалено вручную');
     closeModal('modalEdit');
     renderGrid();
-    toast('Позиция удалена');
+    toast('Позиция убрана из каталога (помечена удалённой)');
   });
 });
-function removeItem(id){
-  const ai = overlay.added.findIndex(p => p.id === id);
-  if (ai >= 0) overlay.added.splice(ai, 1);
-  else {
-    if (!overlay.deleted.includes(id)) overlay.deleted.push(id);
-    delete overlay.edited[id];
-  }
+/* мягкое удаление: позиция скрывается, но остаётся в базе — её можно восстановить,
+   а ассистент предложит восстановление, если товар снова появится на витрине */
+function removeItem(id, reason){
+  if (!byAnyId(id)) return;
+  overlay.edited[id] = { ...(overlay.edited[id] || {}), deleted: true, deleted_at: todayISO(), deleted_reason: reason || '' };
+  if (!overlay.deleted.includes(id)) overlay.deleted.push(id);   // зеркало для старой версии приложения
   selection = selection.filter(x => x !== id);
   saveSel();
 }
+function restoreItem(id){
+  if (!byAnyId(id)) return;
+  const ch = { ...(overlay.edited[id] || {}), deleted: false };
+  delete ch.deleted_at; delete ch.deleted_reason;
+  overlay.edited[id] = ch;
+  overlay.deleted = overlay.deleted.filter(x => x !== id);
+}
+function renderDeleted(){
+  const items = deletedItems();
+  $('#deletedList').innerHTML = items.length ? items.map(p => `
+    <div class="row del-row">
+      ${p.img ? `<img src="${esc(p.img)}" alt="" onerror="this.style.display='none'">` : '<div style="width:46px;height:46px;border-radius:9px;background:var(--card2);flex:none"></div>'}
+      <div class="r-main"><div class="r-nm">${esc(p.name)}</div><div class="r-meta">${esc([p.volume, catName(p.category)].filter(Boolean).join(' · '))}${p.deleted_at ? ' · убрано ' + fmtDate(p.deleted_at) : ''}</div></div>
+      <div class="r-pr">${fmt(p.price)}</div>
+      <div class="rbtns"><button class="btn small" data-restore="${esc(p.id)}">Восстановить</button></div>
+    </div>`).join('')
+    : '<div style="color:var(--muted);text-align:center;padding:24px 0">Удалённых позиций нет</div>';
+  updateMenuSub();
+}
 
 /* ================= импорт предложения (update-proposal.json) ================= */
-function matchTarget(it){
-  if (it.id && byId(it.id)) return byId(it.id);
+const APPLY_OPS = ['new', 'restore', 'price', 'update', 'remove'];
+const CONF_TEXT = {high: 'надёжно', medium: 'проверьте', low: 'нечитаемо'};
+const SOFT_ISSUES = new Set(['tag_date_unreadable', 'code_unreadable', 'edge_partial']);
+const KIND_LABEL = {
+  price_unclear: 'цена читается неуверенно', price_unknown: 'цена не читается', price_invalid: 'цена в нераспознаваемом виде',
+  price_outlier: 'цена сильно отличается от базы', duplicate_price_conflict: 'на разных фото разные цены',
+  name_unclear: 'название читается неуверенно', name_unknown: 'название не прочитано', volume_unclear: 'объём разобран неуверенно',
+  volume_unknown: 'объём не виден', volume_mismatch: 'другой объём, чем в базе', age_mismatch: 'другой возраст выдержки',
+  tag_ambiguous: 'неясно, какой ценник к какому товару', tag_date_unreadable: 'дата на ценнике не читается',
+  code_unclear: 'артикул читается неуверенно', code_unreadable: 'артикул не читается', code_conflict: 'артикул не совпадает с базой',
+  code_name_conflict: 'артикул совпадает, а название нет', match_ambiguous: 'похожи несколько товаров из базы',
+  no_match: 'в базе нет такого товара', edge_partial: 'товар попал в кадр частично', duplicate_suspect: 'возможный дубль с другого фото',
+  low_resolution: 'мелко или размыто', glare: 'блик', occlusion: 'закрыт другим товаром', currency: 'валюта не евро',
+  coverage_doubt: 'возможно, витрина снята не полностью', coverage_inferred: 'покрытие оценено автоматически',
+  confidence_missing: 'уверенность не указана', unclear: 'нечитаемо',
+};
+const plainStr = v => (typeof v === 'string' || typeof v === 'number') ? String(v) : '';
+/* пояснение принимается только встроенной картинкой — внешние ссылки не загружаем */
+const safeImg = src => /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(src || '')) ? String(src) : '';
+const priceText = n => Number(n) > 0 ? fmt(Number(n)) : 'не прочитана';
+
+function matchTarget(it, includeDeleted){
+  const pool = includeDeleted ? allProducts() : catalog();
+  if (it.id && pool.some(p => p.id === it.id)) return pool.find(p => p.id === it.id);
   const nn = norm(it.name);
-  return catalog().find(p => norm(p.name) === nn) || null;
+  return nn ? (pool.find(p => norm(p.name) === nn) || null) : null;
 }
+function issueLabel(x){
+  const label = KIND_LABEL[x.kind] || x.kind || 'unclear';
+  let text = !x.note ? label : (x.note.indexOf(label) === 0 ? x.note : label + ': ' + x.note);
+  const alts = x.alternatives.length ? x.alternatives : x.candidates;
+  if (alts.length) text += ' (варианты: ' + alts.map(v => (typeof v === 'number' && /^price/.test(x.kind)) ? fmt(v) : String(v)).join(' / ') + ')';
+  return text;
+}
+/* Файл предложения → proposal.items[] с решённой целью и состоянием галочки.
+   Версия 1 (new/price/update/remove) понимается как раньше; версия 2 добавляет
+   restore, блок seen, confidence, accept, issues и evidence с картинками-пояснениями. */
 function importProposalText(text){
   let data;
-  try { data = JSON.parse(text); } catch(e){ toast('Файл не читается как JSON'); return; }
-  const items = Array.isArray(data.items) ? data.items : null;
-  if (!items || !items.length){ toast('В файле нет массива «items»'); return; }
+  try { data = JSON.parse(text); } catch(e){ toast('Файл не читается как JSON'); return false; }
+  const rawItems = Array.isArray(data.items) ? data.items : [];
+  const seenIn = (data.seen && Array.isArray(data.seen.ids)) ? data.seen.ids.map(String) : [];
+  if (!rawItems.length && !seenIn.length){ toast('В файле нет массива «items»'); return false; }
+  const v2 = Number(data.version) >= 2;
+  const date = isISODate(data.created) ? data.created : todayISO();
+  const seenIds = [...new Set(seenIn)].filter(id => !!byId(id));
   proposal = {
-    created: data.created || '', note: data.note || '', source: data.source || '',
-    items: items.slice(0, 300).map(it => {
-      const op0 = ['new','price','update','remove'].includes(it.op) ? it.op : (it.id ? 'update' : 'new');
-      const target = op0 === 'new' ? null : matchTarget(it);
+    version: v2 ? 2 : 1,
+    created: plainStr(data.created), note: plainStr(data.note), source: plainStr(data.source),
+    coverage: (data.coverage && typeof data.coverage === 'object') ? data.coverage : null,
+    seen: seenIds.length ? {date: isISODate(data.seen.date) ? data.seen.date : date, ids: seenIds, apply: data.seen.accept !== false} : null,
+    items: rawItems.slice(0, 400).filter(it => it && typeof it === 'object').map(it => {
+      const op0 = APPLY_OPS.includes(it.op) ? it.op : (it.id ? 'update' : 'new');
+      const conf = (v2 && CONF_TEXT[it.confidence]) ? it.confidence : 'high';
       let op = op0;
-      if (op0 !== 'new' && !target) op = 'remove-unknown';   // упомянутой позиции в каталоге нет
-      if (op0 === 'new' && target) op = 'update';            // «новая» совпала по имени — предлагаем правку
-      return {op, targetId: target ? target.id : null, fields: {...it},
-              apply: op !== 'remove' && op !== 'remove-unknown'};
+      let target = op0 === 'new' ? matchTarget(it, true) : matchTarget(it, op0 === 'restore');
+      if (op0 !== 'new' && !target) target = matchTarget(it, true);            // возможно, уже помечен удалённым
+      if (op0 === 'new' && target) op = target.deleted ? 'restore' : 'update'; // «новая» совпала — не дублируем
+      else if (op0 === 'restore' && !target) op = 'remove-unknown';
+      else if (op0 === 'restore' && !target.deleted) op = 'update';            // восстанавливать нечего — правка
+      else if (op0 === 'remove' && target.deleted) op = 'noop';                // уже убрано ранее
+      else if (op0 !== 'new' && op0 !== 'restore' && !target) op = 'remove-unknown'; // упомянутой позиции в каталоге нет
+      const apply = (op === 'remove-unknown' || op === 'noop') ? false
+                  : (typeof it.accept === 'boolean') ? it.accept               // решение, принятое в чате
+                  : (op !== 'remove' && conf === 'high');
+      const issues = (Array.isArray(it.issues) ? it.issues : []).filter(i => i && typeof i === 'object').slice(0, 12)
+        .map(i => ({kind: plainStr(i.kind) || 'unclear', note: plainStr(i.note),
+                    alternatives: Array.isArray(i.alternatives) ? i.alternatives : [],
+                    candidates: Array.isArray(i.candidates) ? i.candidates : []}));
+      const evidence = (Array.isArray(it.evidence) ? it.evidence : []).filter(e => e && typeof e === 'object').slice(0, 12)
+        .map(e => ({photo: plainStr(e.photo), image: safeImg(e.image), partial: !!e.partial}));
+      return {op, targetId: target ? target.id : null, conf, fields: {...it}, apply, issues, evidence};
     })
   };
   renderDiff();
+  return true;
+}
+function confBadge(r){
+  return r.conf === 'high' ? '' : `<span class="conf ${r.conf}">${r.conf === 'medium' ? '⚠' : '✖'} ${CONF_TEXT[r.conf]}</span>`;
+}
+function evidenceHtml(r){
+  const imgs = r.evidence.map(e => e.image).filter(Boolean).slice(0, 2).map(s => `<img src="${esc(s)}" alt="Пояснение к спорному месту">`).join('');
+  const issues = r.issues.map(x => `<div class="k${SOFT_ISSUES.has(x.kind) ? ' soft' : ''}">• ${esc(issueLabel(x))}</div>`).join('');
+  const where = r.evidence.map(e => e.photo).filter(Boolean).filter((v, k, a) => a.indexOf(v) === k).join(', ');
+  if (!imgs && !issues) return '';
+  const edge = r.evidence.some(e => e.partial) ? ' (часть — с края кадра)' : '';
+  return `<div class="ev">${imgs}<div class="ev-t">${issues}${where ? `<div class="ph">Фото: ${esc(where)}${edge}</div>` : ''}</div></div>`;
 }
 function diffRowHtml(r, i){
   const f = r.fields;
   const chk = `<input type="checkbox" class="chk" data-di="${i}" ${r.apply ? 'checked' : ''}>`;
-  const editBtn = r.op !== 'remove-unknown' ? `<button class="diff-edit" data-de="${i}">правка</button>` : '';
+  const editBtn = (r.op !== 'remove-unknown' && r.op !== 'noop') ? `<button class="diff-edit" data-de="${i}">правка</button>` : '';
   let nm = '', sub = '';
-  const t = r.targetId ? byId(r.targetId) : null;
+  const t = r.targetId ? byAnyId(r.targetId) : null;
   if (r.op === 'new'){
     nm = esc(f.name || 'Без названия');
-    sub = `цена: <b class="newval">${fmt(Number(f.price)||0)}</b>${f.volume ? ' · объём: ' + esc(f.volume) : ''}${f.country ? ' · ' + esc(f.country) : ''}${f.category ? ' · ' + esc(catName(validCat(f.category))) : ''}${f.img ? ' · фото приложено' : ''}`;
+    sub = `цена: <b class="newval">${priceText(f.price)}</b>${f.volume ? ' · объём: ' + esc(f.volume) : ''}${f.country ? ' · ' + esc(f.country) : ''}${f.category ? ' · ' + esc(catName(validCat(f.category))) : ''}${f.img ? ' · фото приложено' : ''}`;
   } else if (r.op === 'price'){
     nm = esc(t ? t.name : (f.name || '?'));
-    sub = `цена: <span class="oldval">${fmt(Number(f.old_price != null ? f.old_price : (t ? t.price : 0)))}</span> → <b class="newval">${fmt(Number(f.price)||0)}</b>`;
+    sub = `цена: <span class="oldval">${fmt(Number(f.old_price != null ? f.old_price : (t ? t.price : 0)))}</span> → <b class="newval">${priceText(f.price)}</b>`;
+  } else if (r.op === 'restore'){
+    nm = esc(t ? t.name : (f.name || '?'));
+    const parts = [`убран из каталога${t && t.deleted_at ? ' ' + fmtDate(t.deleted_at) : ''} — вернуть`];
+    if (Number(f.price) > 0 && (!t || Number(f.price) !== t.price)) parts.push(`цена: ${t ? `<span class="oldval">${fmt(t.price)}</span> → ` : ''}<b class="newval">${fmt(Number(f.price))}</b>`);
+    if (f.volume && (!t || f.volume !== t.volume)) parts.push(`объём: <b class="newval">${esc(f.volume)}</b>`);
+    sub = parts.join('<br>');
   } else if (r.op === 'update'){
     nm = esc(t ? t.name : (f.name || '?'));
     const parts = [];
     if (f.name && t && f.name !== t.name) parts.push(`название: <span class="oldval">${esc(t.name)}</span> → <b class="newval">${esc(f.name)}</b>`);
-    if (f.price != null && f.price !== '' && (!t || Number(f.price) !== t.price)) parts.push(`цена: ${t ? `<span class="oldval">${fmt(t.price)}</span> → ` : ''}<b class="newval">${fmt(Number(f.price)||0)}</b>`);
+    if (f.price != null && f.price !== '' && Number(f.price) > 0 && (!t || Number(f.price) !== t.price)) parts.push(`цена: ${t ? `<span class="oldval">${fmt(t.price)}</span> → ` : ''}<b class="newval">${fmt(Number(f.price))}</b>`);
     if (f.volume && (!t || f.volume !== t.volume)) parts.push(`объём: ${t && t.volume ? `<span class="oldval">${esc(t.volume)}</span> → ` : ''}<b class="newval">${esc(f.volume)}</b>`);
     if (f.country && (!t || f.country !== t.country)) parts.push(`страна: ${t && t.country ? `<span class="oldval">${esc(t.country)}</span> → ` : ''}<b class="newval">${esc(f.country)}</b>`);
     if (f.category && validCat(f.category) !== (t && t.category)) parts.push(`категория: <b class="newval">${esc(catName(validCat(f.category)))}</b>`);
+    if (f.code && (!t || f.code !== t.code)) parts.push(`артикул: <b class="newval">${esc(f.code)}</b>`);
     if (f.img && (!t || f.img !== t.img)) parts.push('новое фото');
-    sub = parts.join('<br>') || 'уточнение данных';
+    sub = parts.join('<br>') || 'без изменений — подтвердить товар и обновить дату проверки';
   } else if (r.op === 'remove'){
     nm = esc(t ? t.name : (f.name || '?'));
-    sub = 'нет на витрине — предлагается убрать из каталога';
+    sub = esc(f.reason || 'нет на витрине') + ' — убрать из каталога (пометить удалённым, можно восстановить)';
+  } else if (r.op === 'noop'){
+    nm = esc(t ? t.name : (f.name || '?'));
+    sub = 'уже помечен удалённым — ничего не меняется';
   } else {
     nm = esc(f.name || (f.id || '?'));
     sub = 'не найдено в текущем каталоге (возможно, уже удалено) — пропускается';
   }
   return `<div class="diff-row ${r.op === 'remove' ? 'remove' : ''}">
     ${chk}
-    <div class="d-main"><div class="d-nm">${nm}</div><div class="d-sub">${sub}</div>${editBtn}</div>
+    <div class="d-main"><div class="d-nm">${nm}${confBadge(r)}</div><div class="d-sub">${sub}</div>${evidenceHtml(r)}${editBtn}</div>
   </div>`;
 }
+const DIFF_GROUPS = [
+  ['new', 'Новые позиции'], ['restore', 'Восстановить из удалённых'], ['price', 'Изменения цены'],
+  ['update', 'Подтверждения и правки'], ['remove', 'Предлагается убрать (нет на витрине)'],
+  ['remove-unknown', 'Не найдено в каталоге'], ['noop', 'Уже убрано ранее'],
+];
+function groupHtml(op, label, body, count, warn, allOn, someOn){
+  const applicable = op === 'seen' || APPLY_OPS.includes(op);
+  const chk = applicable ? `<input type="checkbox" class="chk gchk" data-g="${op}" ${allOn ? 'checked' : ''}${someOn && !allOn ? ' data-mixed="1"' : ''}>` : '';
+  return `<div class="diff-group"><h3>${chk}<span class="g-label">${label} · ${count}</span>${
+    warn ? `<span class="warn-n">⚠ ${warn} ${plural(warn, 'позиция', 'позиции', 'позиций')} — проверить</span>` : ''}</h3>${body}</div>`;
+}
 function renderDiff(){
-  const intro = $('#diffIntro'), content = $('#diffContent'), apply = $('#btnDiffApply');
+  const intro = $('#diffIntro'), content = $('#diffContent'), applyBtn = $('#btnDiffApply');
   if (!proposal){
-    intro.classList.remove('hidden'); content.classList.add('hidden'); apply.classList.add('hidden');
+    intro.classList.remove('hidden'); content.classList.add('hidden'); applyBtn.classList.add('hidden');
     return;
   }
   intro.classList.add('hidden'); content.classList.remove('hidden');
-  const groups = [
-    ['new', 'Новые позиции'], ['price', 'Изменения цены'], ['update', 'Другие правки'],
-    ['remove', 'Предлагается убрать (нет на витрине)'], ['remove-unknown', 'Не найдено в каталоге'],
-  ];
+  const rowsOf = op => proposal.items.map((r, i) => ({r, i})).filter(x => x.r.op === op);
+  const hasAny = proposal.items.some(r => APPLY_OPS.includes(r.op)) || !!proposal.seen;
   let html = `<div class="note">Предложение${proposal.created ? ' от ' + esc(proposal.created) : ''}${proposal.source ? ' · ' + esc(proposal.source) : ''}${proposal.note ? '<br>' + esc(proposal.note) : ''}<br>Отметьте галочкой то, что применить. «Правка» позволяет поправить данные до применения.</div>`;
-  for (const [op, label] of groups){
-    const rows = proposal.items.map((r, i) => ({r, i})).filter(x => x.r.op === op);
+  if (hasAny){
+    html += `<div class="diff-tools">
+      <button class="btn small" data-sel="all">Все</button>
+      <button class="btn small" data-sel="reliable">Надёжные</button>
+      <button class="btn small" data-sel="none">Снять всё</button>
+      <span class="cnt">Отмечено: ${applyCount()}</span></div>`;
+  }
+  if (proposal.seen){
+    const s = proposal.seen, names = s.ids.map(id => (byId(id) || {}).name).filter(Boolean), n = names.length;
+    const body = `<div class="diff-row"><input type="checkbox" class="chk" data-seen="1" ${s.apply ? 'checked' : ''}>
+      <div class="d-main"><div class="d-nm">Обновить дату «проверено по фото» на ${fmtDate(s.date)}</div>
+      <div class="d-sub">${n} ${plural(n, 'позиция найдена', 'позиции найдены', 'позиций найдены')} на витрине без изменений: ${esc(names.slice(0, 6).join(', '))}${n > 6 ? ' и ещё ' + (n - 6) : ''}</div></div></div>`;
+    html += groupHtml('seen', 'Проверено без изменений', body, n, 0, s.apply, false);
+  }
+  for (const [op, label] of DIFF_GROUPS){
+    const rows = rowsOf(op);
     if (!rows.length) continue;
-    html += `<div class="diff-group"><h3>${label} · ${rows.length}</h3>${rows.map(x => diffRowHtml(x.r, x.i)).join('')}</div>`;
+    const on = rows.filter(x => x.r.apply).length;
+    const warn = rows.filter(x => x.r.conf !== 'high').length;
+    html += groupHtml(op, label, rows.map(x => diffRowHtml(x.r, x.i)).join(''), rows.length, warn, on === rows.length, on > 0);
   }
   content.innerHTML = html;
-  apply.classList.remove('hidden');
+  $$('#diffContent .gchk[data-mixed]').forEach(el => { el.indeterminate = true; });
+  applyBtn.classList.toggle('hidden', !hasAny);
   updateApplyCount();
 }
+function applyCount(){ return proposal ? proposal.items.filter(r => r.apply && APPLY_OPS.includes(r.op)).length : 0; }
 function updateApplyCount(){
-  const n = proposal ? proposal.items.filter(r => r.apply && r.op !== 'remove-unknown').length : 0;
-  $('#btnDiffApply').textContent = `Применить (${n})`;
+  const n = applyCount();
+  const seen = (proposal && proposal.seen && proposal.seen.apply) ? proposal.seen.ids.length : 0;
+  $('#btnDiffApply').textContent = `Применить (${n}${seen ? ` + дата ${seen}` : ''})`;
+  const cnt = $('#diffContent .cnt');
+  if (cnt) cnt.textContent = `Отмечено: ${n}`;
 }
 function applyProposal(){
   if (!proposal) return;
-  const stat = {new: 0, price: 0, update: 0, remove: 0};
+  const stat = {new: 0, price: 0, update: 0, remove: 0, restore: 0, seen: 0, skipped: 0};
+  const date = isISODate(proposal.created) ? proposal.created : todayISO();
+  if (proposal.seen && proposal.seen.apply){
+    proposal.seen.ids.forEach(id => {
+      if (!byId(id)) return;
+      overlay.edited[id] = { ...(overlay.edited[id] || {}), seen_at: proposal.seen.date };
+      stat.seen++;
+    });
+  }
   for (const r of proposal.items){
-    if (!r.apply || r.op === 'remove-unknown') continue;
+    if (!r.apply || !APPLY_OPS.includes(r.op)) continue;
     const f = r.fields;
+    const changes = () => {
+      const ch = {};
+      ['name','volume','country','code'].forEach(k => { if (f[k]) ch[k] = String(f[k]); });
+      if (f.category) ch.category = validCat(f.category);
+      if (Number(f.price) > 0) ch.price = Number(f.price);
+      if (f.img) ch.img = f.img;
+      return ch;
+    };
     if (r.op === 'new'){
-      let id = (f.id && !byId(f.id)) ? f.id : ('local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
-      overlay.added.push({
-        id, name: f.name || 'Без названия', category: validCat(f.category),
-        price: Number(f.price) || 0, volume: f.volume || '', country: f.country || '',
-        img: f.img || null,
-      });
+      const price = Number(f.price);
+      if (!(price > 0)){ stat.skipped++; continue; }          // без цены позицию не создаём
+      const id = (typeof f.id === 'string' && f.id && !byAnyId(f.id)) ? f.id : ('local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+      overlay.added.push({id, name: String(f.name || 'Без названия'), category: validCat(f.category), price,
+                          volume: String(f.volume || ''), country: String(f.country || ''), img: f.img || null,
+                          seen_at: date, ...(f.code ? {code: String(f.code)} : {})});
       stat.new++;
     } else if (r.op === 'price'){
-      overlay.edited[r.targetId] = {...(overlay.edited[r.targetId] || {}), price: Number(f.price) || 0};
+      const price = Number(f.price);
+      if (!(price > 0)){ stat.skipped++; continue; }
+      overlay.edited[r.targetId] = { ...(overlay.edited[r.targetId] || {}), price, seen_at: date };
       stat.price++;
+    } else if (r.op === 'restore'){
+      restoreItem(r.targetId);
+      overlay.edited[r.targetId] = { ...(overlay.edited[r.targetId] || {}), ...changes(), seen_at: date };
+      stat.restore++;
     } else if (r.op === 'update'){
-      const ch = {};
-      ['name','volume','country'].forEach(k => { if (f[k]) ch[k] = f[k]; });
-      if (f.category) ch.category = validCat(f.category);
-      if (f.price != null && f.price !== '') ch.price = Number(f.price) || 0;
-      if (f.img) ch.img = f.img;
-      overlay.edited[r.targetId] = {...(overlay.edited[r.targetId] || {}), ...ch};
+      overlay.edited[r.targetId] = { ...(overlay.edited[r.targetId] || {}), ...changes(), seen_at: date };
       stat.update++;
     } else if (r.op === 'remove'){
-      removeItem(r.targetId);
+      removeItem(r.targetId, f.reason || 'нет на витрине');
       stat.remove++;
     }
   }
   saveOverlay(); renderGrid();
   proposal = null; renderDiff();
-  toast(`Применено: новых ${stat.new}, цен ${stat.price}, правок ${stat.update}, удалено ${stat.remove}`);
+  const parts = [];
+  if (stat.new) parts.push(`новых ${stat.new}`);
+  if (stat.restore) parts.push(`восстановлено ${stat.restore}`);
+  if (stat.price) parts.push(`цен ${stat.price}`);
+  if (stat.update) parts.push(`правок ${stat.update}`);
+  if (stat.remove) parts.push(`убрано ${stat.remove}`);
+  if (stat.seen) parts.push(`дат проверки ${stat.seen}`);
+  toast((parts.length ? 'Применено: ' + parts.join(', ') : 'Ничего не отмечено') + (stat.skipped ? ` · пропущено без цены: ${stat.skipped}` : ''));
 }
-
 /* ================= экспорт data.js ================= */
+/* выгружаются все позиции, включая помеченные удалёнными (с их флагами и датами);
+   явное deleted:false у восстановленных не пишем — в файле важен только факт удаления */
 function exportJsText(){
   const stamp = new Date().toISOString().slice(0, 10);
-  const prods = catalog().map(p => { const o = {...p}; if (!o.img) delete o.img; return o; });
+  const prods = allProducts().map(p => {
+    const o = {...p};
+    if (!o.img) delete o.img;
+    if (!o.deleted){ delete o.deleted; delete o.deleted_at; delete o.deleted_reason; }
+    return o;
+  });
   return '// Данные каталога — экспорт из приложения ' + stamp + '\n'
     + '// Формат позиции описан в README. Цены в ЕВРО.\n'
     + 'const CATEGORIES = ' + JSON.stringify(base.categories, null, 2) + ';\n\n'
@@ -990,7 +1245,7 @@ async function buildSingleFile(){
   try { html = await (await fetch('index.html', {cache:'no-store'})).text(); }
   catch(e){ toast('Не удалось прочитать index.html'); return; }
   const items = [];
-  for (const p0 of catalog()){
+  for (const p0 of allProducts()){
     const o = {...p0};
     if (o.img && /^(https?:|img\/)/i.test(o.img)){
       try { o.img = await blobToDataURI(await (await fetch(o.img)).blob()); } catch(e){ /* оставим ссылку */ }
@@ -1013,9 +1268,46 @@ async function buildSingleFile(){
   closeModal('modalExport');
 }
 
+/* ================= снимок каталога для ассистента ================= */
+/* Компактный JSON без фото: то, с чем ассистент сопоставляет товары с фото витрин.
+   Формат тот же, что у scripts/catalog_snapshot.py (version 2). */
+function snapshotText(){
+  const prods = allProducts().map(p => {
+    const o = {id: p.id, name: p.name, category: p.category};
+    if (p.volume) o.volume = p.volume;
+    if (p.country) o.country = p.country;
+    if (p.price != null) o.price = p.price;
+    if (p.code) o.code = String(p.code);
+    if (p.deleted){ o.deleted = true; if (p.deleted_at) o.deleted_at = p.deleted_at; }
+    if (p.seen_at) o.seen_at = p.seen_at;
+    return o;
+  });
+  return JSON.stringify({version: 2, taken_at: todayISO(), currency: 'EUR',
+    categories: base.categories.map(c => ({id: c.id, name: c.name})), products: prods}, null, 1);
+}
+function downloadText(text, name, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function doSnapshot(shareIt){
+  const file = new File([snapshotText()], 'catalog-snapshot.json', {type: 'application/json'});
+  if (shareIt && navigator.canShare && navigator.canShare({files: [file]})){
+    navigator.share({files: [file]}).catch(() => {});
+  } else if (!shareIt){
+    downloadText(snapshotText(), 'catalog-snapshot.json', 'application/json');
+    toast('Снимок сохранён — приложите его в чате к фото витрин');
+  } else {
+    toast('Отправка файла не поддерживается — воспользуйтесь «Скачать снимок»');
+    return;
+  }
+  closeModal('modalSnapshot');
+}
+
 /* ================= сброс и служебное ================= */
 function resetLocal(){
-  confirmAction('Убрать все локальные правки и вернуться к базовой версии data.js?', () => {
+  confirmAction('Убрать все локальные правки и вернуться к базовой версии? Помеченные удалёнными позиции на этом устройстве снова появятся, даты проверки сбросятся.', () => {
     overlay = {added: [], edited: {}, deleted: []};
     selection = [];
     saveOverlay(); saveSel(); renderGrid();
@@ -1025,9 +1317,11 @@ function resetLocal(){
 }
 function updateMenuSub(){
   const n = localEditsCount();
+  const del = deletedItems().length;
   $('#resetSub').textContent = n
     ? `локальных правок: ${n} — вернуться к базовой data.js`
     : 'локальных правок нет — вернуться к базовой data.js';
+  $('#deletedSub').textContent = del ? `${del} ${plural(del,'позиция','позиции','позиций')} — посмотреть или восстановить` : 'пусто';
   $('#subTitle').textContent = `${catalog().length} ${plural(catalog().length,'позиция','позиции','позиций')} · цены в €` + (n ? ` · правок: ${n}` : '');
 }
 
@@ -1124,25 +1418,71 @@ function wireEvents(){
   $('#mAdd').addEventListener('click', () => { closeModal('menuSheet'); openEdit({mode: 'new'}); });
   $('#mImport').addEventListener('click', () => { closeModal('menuSheet'); openModal('modalDiff'); });
   $('#mExport').addEventListener('click', () => { closeModal('menuSheet'); openModal('modalExport'); });
+  $('#mSnapshot').addEventListener('click', () => { closeModal('menuSheet'); openModal('modalSnapshot'); });
+  $('#btnSnapDown').addEventListener('click', () => doSnapshot(false));
+  $('#btnSnapShare').addEventListener('click', () => doSnapshot(true));
+  $('#mDeleted').addEventListener('click', () => { closeModal('menuSheet'); renderDeleted(); openModal('modalDeleted'); });
+  $('#deletedList').addEventListener('click', e => {
+    const b = e.target.closest('[data-restore]'); if (!b) return;
+    restoreItem(b.dataset.restore);
+    saveOverlay(); renderGrid(); renderDeleted();
+    toast('Позиция восстановлена');
+  });
   $('#mHelp').addEventListener('click', () => { closeModal('menuSheet'); openModal('modalHelp'); });
   $('#mReset').addEventListener('click', resetLocal);
-  // импорт
+  // импорт: файлом или текстом из буфера (на телефоне файл из чата сохранить сложнее, чем скопировать)
   $('#btnDiffLoad').addEventListener('click', () => $('#importFile').click());
   $('#importFile').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
+    hidePaste();
     importProposalText(await f.text());
     e.target.value = '';
   });
+  function hidePaste(){ $('#pasteArea').classList.add('hidden'); $('#btnDiffParse').classList.add('hidden'); }
+  $('#btnDiffPaste').addEventListener('click', async () => {
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch(e){ /* нет доступа к буферу — поле для вставки */ }
+    if (text && text.trim() && importProposalText(text)){ hidePaste(); return; }
+    // буфер недоступен или в нём не JSON — показываем поле (с тем, что есть, чтобы можно было заменить)
+    const area = $('#pasteArea');
+    area.classList.remove('hidden'); $('#btnDiffParse').classList.remove('hidden');
+    area.value = text || '';
+    toast(text ? 'В буфере нет JSON предложения — вставьте нужный текст и нажмите «Разобрать текст»'
+               : 'Вставьте текст в поле и нажмите «Разобрать текст»');
+    area.focus();
+  });
+  $('#btnDiffParse').addEventListener('click', () => {
+    const t = $('#pasteArea').value;
+    if (!t.trim()){ toast('Поле пустое — вставьте текст предложения'); return; }
+    if (importProposalText(t)) hidePaste();
+  });
   $('#diffContent').addEventListener('change', e => {
     const chk = e.target.closest('.chk'); if (!chk || !proposal) return;
+    if (chk.dataset.seen){ proposal.seen.apply = chk.checked; updateApplyCount(); return; }
+    if (chk.dataset.g){
+      proposal.items.forEach(r => { if (r.op === chk.dataset.g && APPLY_OPS.includes(r.op)) r.apply = chk.checked; });
+      renderDiff(); return;
+    }
+    if (chk.dataset.di === undefined) return;
     proposal.items[Number(chk.dataset.di)].apply = chk.checked;
     updateApplyCount();
   });
   $('#diffContent').addEventListener('click', e => {
-    const de = e.target.closest('.diff-edit'); if (!de || !proposal) return;
+    if (!proposal) return;
+    const pic = e.target.closest('.ev img');                 // пояснение на весь экран
+    if (pic){ $('#imgZoom img').src = pic.src; $('#imgZoom').classList.remove('hidden'); return; }
+    const sel = e.target.closest('[data-sel]');
+    if (sel){
+      const mode = sel.dataset.sel;
+      proposal.items.forEach(r => { if (APPLY_OPS.includes(r.op)) r.apply = mode === 'all' || (mode === 'reliable' && r.op !== 'remove' && r.conf === 'high'); });
+      if (proposal.seen) proposal.seen.apply = mode !== 'none';
+      renderDiff(); return;
+    }
+    const de = e.target.closest('.diff-edit'); if (!de) return;
     openEdit({mode: 'proposal', item: proposal.items[Number(de.dataset.de)].fields});
   });
   $('#btnDiffApply').addEventListener('click', applyProposal);
+  $('#imgZoom').addEventListener('click', () => { $('#imgZoom').classList.add('hidden'); $('#imgZoom img').removeAttribute('src'); });
   // экспорт
   $('#btnExpDown').addEventListener('click', () => doExport(false));
   $('#btnExpShare').addEventListener('click', () => doExport(true));

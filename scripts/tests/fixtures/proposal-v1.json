@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "created": "2026-12-02",
+  "source": "Тест: предложение версии 1 (без confidence/accept)",
+  "note": "Проверка обратной совместимости: позиция без id сопоставляется по названию.",
+  "items": [
+    {"op": "new", "name": "Jameson Irish Whiskey", "category": "whiskey", "volume": "0.7 л", "country": "Ирландия", "price": 21.9},
+    {"op": "price", "id": "v1", "price": 33.5, "old_price": 31.5},
+    {"op": "update", "id": "v2", "volume": "0.7 л", "country": "Шотландия"},
+    {"op": "remove", "id": "v8", "reason": "нет на витрине"},
+    {"op": "price", "name": "Absolut Vodka", "volume": "1 л", "price": 16.9, "old_price": 15.9}
+  ]
+}

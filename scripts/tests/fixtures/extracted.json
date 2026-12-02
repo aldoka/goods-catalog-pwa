@@ -1,0 +1,26 @@
+{
+ "version": 1,
+ "created": "2026-12-02",
+ "source": "Тестовые фото витрин 1–2",
+ "coverage": {"complete": false, "categories": ["whiskey"], "note": "полка виски снята целиком"},
+ "photos": [
+  {"file": "shelf1.jpg", "regions": [{"kind": "main", "note": "полка виски"}]},
+  {"file": "shelf2.jpg", "regions": [{"kind": "edge", "note": "краешек предыдущей полки с Bacardi"}]}
+ ],
+ "items": [
+  {"name": "Jack Daniel's Tennessee Whiskey", "volume": "0.7 л", "price": 33.5, "price_raw": "33,50", "currency": "EUR", "category": "whiskey", "confidence": "high",
+   "evidence": [{"photo": "shelf1.jpg", "bbox": [100, 200, 300, 480], "price_bbox": [320, 300, 460, 360]}]},
+  {"name": "Jack Daniels 0.7", "volume": "0.7 л", "price": 33.5, "currency": "EUR", "category": "whiskey", "confidence": "high",
+   "evidence": [{"photo": "shelf2.jpg", "bbox": [700, 200, 900, 480], "partial": true}]},
+  {"name": "Chivas Regal 12", "volume": "0.7 л", "price": 30.5, "currency": "EUR", "category": "whiskey", "confidence": "high",
+   "evidence": [{"photo": "shelf1.jpg", "bbox": [500, 200, 700, 480], "price_bbox": [720, 300, 860, 360]}]},
+  {"name": "Glenfiddich 12", "volume": "0.7 л", "price": 89.9, "currency": "EUR", "category": "whiskey", "confidence": "medium",
+   "issues": [{"kind": "price_unclear", "bbox": [720, 900, 860, 960], "note": "первая цифра размыта: 3 или 8", "alternatives": [39.9, 89.9]}],
+   "evidence": [{"photo": "shelf1.jpg", "bbox": [500, 800, 700, 980], "price_bbox": [720, 900, 860, 960]}]},
+  {"name": "Bacardi Carta Blanca", "volume": "1 л", "price": 17.9, "currency": "EUR", "category": "rum", "confidence": "high",
+   "evidence": [{"photo": "shelf2.jpg", "bbox": [100, 100, 300, 380], "price_bbox": [320, 200, 460, 260], "partial": true}]},
+  {"name": "Grey Goose", "volume": "1 л", "price": null, "currency": "EUR", "category": "vodka", "confidence": "low",
+   "issues": [{"kind": "price_unknown", "note": "ценник загорожен"}],
+   "evidence": [{"photo": "shelf2.jpg", "bbox": [100, 500, 300, 780]}]}
+ ]
+}

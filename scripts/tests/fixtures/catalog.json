@@ -1,0 +1,17 @@
+{
+ "categories": [
+  {"id": "whiskey", "name": "Виски"},
+  {"id": "vodka", "name": "Водка"},
+  {"id": "rum", "name": "Ром"}
+ ],
+ "products": [
+  {"id": "v1", "name": "Jack Daniel's Tennessee Whiskey", "category": "whiskey", "volume": "0.7 л", "country": "США", "price": 31.5, "img": "img/jack-daniels-07.jpg"},
+  {"id": "v2", "name": "Johnnie Walker Black Label", "category": "whiskey", "volume": "0.7 л", "country": "Шотландия", "price": 33.9, "img": "img/johnnie-walker-black-07.jpg"},
+  {"id": "v3", "name": "Chivas Regal 12 лет", "category": "whiskey", "volume": "0.7 л", "country": "Шотландия", "price": 30.5, "img": "img/chivas-12-07.jpg", "seen_at": "2026-11-01"},
+  {"id": "v4", "name": "Chivas Regal 18 лет", "category": "whiskey", "volume": "0.7 л", "country": "Шотландия", "price": 59.9},
+  {"id": "v5", "name": "Absolut Vodka", "category": "vodka", "volume": "1 л", "country": "Швеция", "price": 15.9, "img": "img/absolut-1l.jpg"},
+  {"id": "v6", "name": "Grey Goose", "category": "vodka", "volume": "1 л", "country": "Франция", "price": 32.9, "img": "img/grey-goose-1l.jpg", "code": "7654321"},
+  {"id": "v7", "name": "Bacardi Carta Blanca", "category": "rum", "volume": "1 л", "country": "Пуэрто-Рико", "price": 16.9, "img": "img/bacardi-1l.jpg", "deleted": true, "deleted_at": "2026-10-01", "deleted_reason": "нет на витрине"},
+  {"id": "v8", "name": "Havana Club Añejo 7 Años", "category": "rum", "volume": "0.7 л", "country": "Куба", "price": 22.5, "img": "img/havana-7-07.jpg"}
+ ]
+}
