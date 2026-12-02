@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "created": "2026-11-29",
+  "source": "Пример: Терминал C, фото витрин 1-3",
+  "note": "Демонстрационный файл для проверки импорта: одна новая позиция, изменение цены, правка и одно удаление.",
+  "items": [
+    {
+      "op": "new",
+      "name": "Jameson Irish Whiskey",
+      "category": "whiskey",
+      "volume": "0.7 л",
+      "country": "Ирландия",
+      "price": 21.90
+    },
+    {
+      "op": "price",
+      "id": "jack-daniels-07",
+      "price": 33.50,
+      "old_price": 31.50
+    },
+    {
+      "op": "update",
+      "id": "hennessy-vs-07",
+      "volume": "0.7 л",
+      "country": "Франция"
+    },
+    {
+      "op": "remove",
+      "id": "bacardi-1l",
+      "reason": "нет на витрине"
+    },
+    {
+      "op": "price",
+      "name": "Grey Goose",
+      "price": 34.90,
+      "old_price": 32.90
+    }
+  ]
+}
