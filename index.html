@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Duty Free Каталог</title>
-<meta name="description" content="Личный каталог продукции duty free с ценами, фильтрами и отправкой в Telegram">
+<title>Каталог товаров</title>
+<meta name="description" content="Личный каталог товаров с ценами, фильтрами и отправкой в Telegram">
 <meta name="theme-color" content="#0d1321">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="DF Каталог">
+<meta name="apple-mobile-web-app-title" content="Каталог">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -234,7 +234,7 @@
 <header>
   <div class="h-top">
     <div>
-      <div class="brand">Duty Free <span class="accent">Каталог</span></div>
+      <div class="brand">Каталог <span class="accent">товаров</span></div>
       <div class="brand-sub" id="subTitle">витрина · цены в €</div>
     </div>
     <button class="iconbtn" id="btnMenu" aria-label="Меню">☰</button>
@@ -508,7 +508,7 @@ function closeModal(id){ $('#'+id).classList.remove('open'); }
 function confirmAction(msg, fn){ if (window.confirm(msg)) fn(); }
 
 /* ================= состояние ================= */
-const LS_OVERLAY='dfc_overlay_v1', LS_SEL='dfc_sel_v1', LS_FILT='dfc_filters_v1', LS_HINT='dfc_hint_v1';
+const LS_OVERLAY='gcp_overlay_v1', LS_SEL='gcp_sel_v1', LS_FILT='gcp_filters_v1', LS_HINT='gcp_hint_v1';
 const base = {
   categories: (typeof CATEGORIES !== 'undefined' && Array.isArray(CATEGORIES)) ? CATEGORIES : [],
   products:   (typeof PRODUCTS   !== 'undefined' && Array.isArray(PRODUCTS))   ? PRODUCTS   : [],
@@ -699,8 +699,8 @@ async function fileFromImg(src){
     if (!blob || blob.size > 9 * 1024 * 1024) return null;
     const type = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg';
     const ext = type.includes('png') ? 'png' : 'jpg';
-    const nm = ('df-' + (src.split('/').pop() || 'photo').replace(/\.[a-z0-9]+$/i, '').slice(0, 28) + '.' + ext).replace(/[^a-z0-9.\-_]/gi, '');
-    return new File([blob], nm || ('df-photo.' + ext), {type});
+    const nm = ('goods-' + (src.split('/').pop() || 'photo').replace(/\.[a-z0-9]+$/i, '').slice(0, 28) + '.' + ext).replace(/[^a-z0-9.\-_]/gi, '');
+    return new File([blob], nm || ('goods-photo.' + ext), {type});
   } catch(e){ return null; }
 }
 async function shareItems(ids){
@@ -949,7 +949,7 @@ function applyProposal(){
 function exportJsText(){
   const stamp = new Date().toISOString().slice(0, 10);
   const prods = catalog().map(p => { const o = {...p}; if (!o.img) delete o.img; return o; });
-  return '// Данные каталога Duty Free — экспорт из приложения ' + stamp + '\n'
+  return '// Данные каталога — экспорт из приложения ' + stamp + '\n'
     + '// Формат позиции описан в README. Цены в ЕВРО.\n'
     + 'const CATEGORIES = ' + JSON.stringify(base.categories, null, 2) + ';\n\n'
     + 'const PRODUCTS = ' + JSON.stringify(prods, null, 2) + ';\n';
@@ -1007,7 +1007,7 @@ async function buildSingleFile(){
   html = html.replace(DATA_TAG, dataScript);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([html], {type: 'text/html'}));
-  a.download = 'duty-free-catalog.html';
+  a.download = 'goods-catalog.html';
   document.body.appendChild(a); a.click(); a.remove();
   toast('Автономная копия собрана — смотрите «Загрузки» / «Файлы»');
   closeModal('modalExport');
@@ -1166,7 +1166,7 @@ function wireEvents(){
 }
 
 /* ================= пароль-гейт (catalog.enc) ================= */
-const LS_PASS = 'dfc_pass_v1';
+const LS_PASS = 'gcp_pass_v1';
 function gateShow(on){ $('#gate').classList.toggle('hidden', !on); }
 function b64ToBytes(s){
   s = String(s).replace(/-/g, '+').replace(/_/g, '/');
