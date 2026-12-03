@@ -48,7 +48,10 @@ description: >
     python -I scripts/photo_ocr.py …`), `photo_crop.py`,
     `photo_exif.py`, `extracted_merge.py`, `catalog_snapshot.py`, `catalog_match.py`,
     `catalog_proposal.py` (validate/apply/report/embed), `catalog_annotate.py`
-    (см. скилл catalog-photo-update). Тесты:
+    (см. скилл catalog-photo-update), `make_item_images.py` — миниатюры
+    `img/p-<id>.jpg` для позиций без фото из рамок предложений прогонов
+    (заполненный `img` не трогает; 2026-12-03 им заполнены 319 позиций).
+    Тесты:
     `uv run --with pytest --with pillow --with cryptography --with opencv-python-headless --with numpy python -m pytest scripts/tests -q`.
   Отдельных скриптов поиска фото и распознавания нет: фото ищутся инструментом
   image-search, распознавание — видением самой модели.
