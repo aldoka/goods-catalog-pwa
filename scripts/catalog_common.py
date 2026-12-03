@@ -279,10 +279,9 @@ def derive_key(password, salt, iterations):
 
 def encrypt_catalog(obj, password, iterations=DEFAULT_IT):
     """Зашифровать каталог → строка-содержимое catalog.enc."""
-    import os as _os
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    salt = _os.urandom(16)
-    iv = _os.urandom(12)
+    salt = os.urandom(16)
+    iv = os.urandom(12)
     key = derive_key(password, salt, iterations)
     pt = json.dumps(obj, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     ct = AESGCM(key).encrypt(iv, pt, None)

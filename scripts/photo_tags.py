@@ -8,29 +8,33 @@
       raw-input/IMG_0289.JPG [raw-input/IMG_0296.JPG … | папка] [-o work/tags] [--scale 3] [--min-score 0.5] [--tile-max 1400]
 
 На каждое фото — папка <out>/<имя без расширения>/:
-  tags.json       рамки: {photo, size:[w,h], tags:[{id, bbox:[x0,y0,x1,y1], quad:[[x,y]×4], angle, score, cx}]}
+  tags.json       рамки: {photo, size:[w,h], tags:[{id, bbox:[x0,y0,x1,y1], quad:[[x,y]×4], angle, score, cx, source}]}
                   координаты — в долях 0–1000 от фото после EXIF-поворота; id — сверху вниз, слева направо;
+                  source "detector" — рамка детектора (шаг OCR photo_ocr.py допишет рамки source "ocr");
   tag-NN.jpg      кроп ценника NN из исходника, выпрямленный, ×--scale. Поля — от ШИРИНЫ рамки ценника
                   (сверху 0,45, по бокам и снизу 0,12): рамка охватывает только строку цены, а строка
                   «артикул штрихкод от DD.MM.2026» и мелкая строка названия лежат выше неё;
   overview.jpg    превью ≤ --tile-max px с пронумерованными рамками (золотыми);
   strip-rRcC.jpg  полосы полок: сетка 2 колонки × 4 ряда с перекрытием 15 %, каждая ≤ --tile-max px
                   (этикетки читаются), с рамками ценников и их номерами, линейка координат 0–1000
-                  всего фото по краям — по ней задаётся bbox бутылки;
+                  всего фото по краям — по ней задаётся bbox бутылки (после шага OCR полосы
+                  перерисовываются: у рамки с ценой — номер и цена, рамка без цены — бледная);
   tiles.json      рамки полос в долях 0–1000 (пересчёт координат — та же формула, что в photo_tiles.py).
 
-Детектор — классический CV (порт work/tools/find_tags.py; схема и все пороги — DEFAULTS ниже):
-якорь — строка крупной тёмной цены («15,00 EUR»), от неё рамка растёт до границ ценника по профилю
-яркости; скор 0–1 по числу глифов, доле белого и тёмного, штраф за «этикетку». Подход
-«светлый прямоугольник → minAreaRect» на таких фото даёт 0 попаданий и не используется.
-Известные ограничения: крупные надписи на белых этикетках дают ложные рамки (при пороге 0,40
-примерно 40 % находок — не ценники; читатель отбрасывает их ответом is_tag:false); ценники,
-перекрытые бутылками или срезанные краем кадра (~19 %), не находятся — их добирает шаг
-сопоставления по полосам. Рамки неточные (строгий IoU ≥ 0,5 — 0,42 полноты): по горизонтали хороши,
-по вертикали охватывают только строку цены — как координату ценника используйте bbox, как
-картинку для чтения — кроп с полями.
+Детектор — классический CV (схема и все пороги — DEFAULTS ниже): якорь — строка крупной
+тёмной цены («15,00 EUR»), от неё рамка растёт до границ ценника по профилю яркости; скор 0–1
+по числу глифов, доле белого и тёмного, штраф за «этикетку». Подход «светлый прямоугольник →
+minAreaRect» не подходит: фон стеллажа, белые этикетки и прозрачные бутылки слипаются с рейкой
+в одну светлую массу.
+Известные ограничения: крупные надписи на белых этикетках дают ложные рамки (при пороге по
+умолчанию 0,5 примерно 40 % находок — не ценники; шаг OCR помечает их no_price, читателю они
+не уходят); ценники, перекрытые бутылками или срезанные краем кадра (~19 %), не находятся —
+строку цены на них часто видит шаг OCR по всему кадру, полностью нечитаемые добирает шаг
+сопоставления по полосам. Рамки неточные (строгий IoU ≥ 0,5 — 0,42 полноты): по горизонтали
+хороши, по вертикали охватывают только строку цены — как координату ценника используйте bbox,
+как картинку для чтения — кроп с полями.
 
-Нет OpenCV или Pillow — спокойное сообщение и код 2: скилл идёт по старому пути (тайлы + сабагент).
+Нет OpenCV или Pillow — спокойное сообщение и код 2: скилл идёт по пути v1 (тайлы + сабагент).
 HEIC (iPhone) требует --with pillow-heif. Файлы читаются только по путям-аргументам, ничего не
 исполняется из папки с фото.
 """
@@ -56,6 +60,7 @@ PADS = (0.45, 0.12, 0.12)                    # поля кропа в долях
 GRID_COLS, GRID_ROWS, OVERLAP = 2, 4, 0.15   # полосы полок
 IMAGE_EXT = ('.jpg', '.jpeg', '.png', '.webp', '.heic', '.tif', '.tiff')
 GOLD = (240, 194, 104)                       # RGB, как в catalog_annotate.py
+MUTED = (112, 120, 134)                      # рамка без цены (после шага OCR)
 RULER_TB, RULER_LR = 20, 34                  # поля под линейку: сверху/снизу, слева/справа, px
 
 PX_PARAMS = ('g_h_lo', 'g_h_hi', 'g_w_hi', 'g_area', 'g_local_win', 'line_max_w', 'tag_h_min', 'tag_h_max',
@@ -111,7 +116,7 @@ DEFAULTS = [
 ]
 
 
-# ----------------------------------------------------------------------------- детектор (порт find_tags.py)
+# ----------------------------------------------------------------------------- детектор
 
 def poly_iou(a, b):
     a = cv2.convexHull(np.asarray(a, np.float32))
@@ -661,14 +666,18 @@ def _fit(img, max_side):
     return img
 
 
-def draw_tags(im, tags, to_px, font):
-    """Рамки ценников золотым с номерами (id) на изображении PIL; to_px(u, v) → (x, y) на нём."""
+def draw_tags(im, tags, to_px, font, label_of=None):
+    """Рамки ценников золотым с номерами (id) на изображении PIL; to_px(u, v) → (x, y) на нём.
+    label_of(tag) → подпись рамки (по умолчанию номер id); None — рамка без цены: бледная, без подписи."""
     from PIL import ImageDraw
     d = ImageDraw.Draw(im)
     for t in tags:
         pts = [to_px(p[0], p[1]) for p in t['quad']]
+        label = str(t['id']) if label_of is None else label_of(t)
+        if label is None:
+            d.line(pts + pts[:1], fill=MUTED, width=1)
+            continue
         d.line(pts + pts[:1], fill=GOLD, width=2)
-        label = str(t['id'])
         x0, y0 = min(p[0] for p in pts), min(p[1] for p in pts)
         tw, th = d.textbbox((0, 0), label, font=font)[2:]
         bw, bh = tw + 8, th + 4
@@ -680,16 +689,16 @@ def draw_tags(im, tags, to_px, font):
     return im
 
 
-def make_overview(img, tags, max_side, out_path, iw, ih):
+def make_overview(img, tags, max_side, out_path, iw, ih, label_of=None):
     """overview.jpg: превью ≤ max_side с пронумерованными рамками."""
     small = _fit(img, max_side)
     im = _bgr_to_pil(small)
     sx, sy = small.shape[1] / float(iw), small.shape[0] / float(ih)
-    draw_tags(im, tags, lambda u, v: (u / 1000.0 * iw * sx, v / 1000.0 * ih * sy), load_font(14))
+    draw_tags(im, tags, lambda u, v: (u / 1000.0 * iw * sx, v / 1000.0 * ih * sy), load_font(14), label_of)
     im.save(out_path, 'JPEG', quality=88)
 
 
-def make_strip(img, tile, tags, max_side, out_path, iw, ih, font, font_small):
+def make_strip(img, tile, tags, max_side, out_path, iw, ih, font, font_small, label_of=None):
     """strip-rRcC.jpg: полка ≤ max_side с рамками, номерами и линейкой 0–1000 всего фото по краям."""
     from PIL import Image, ImageDraw
     x0, y0, x1, y1 = tile['bbox']
@@ -747,7 +756,7 @@ def make_strip(img, tile, tags, max_side, out_path, iw, ih, font, font_small):
         p = to_px(u, v)
         return (p[0] + RULER_LR, p[1] + RULER_TB)
 
-    draw_tags(canvas, inside, to_canvas, font)
+    draw_tags(canvas, inside, to_canvas, font, label_of)
     canvas.save(out_path, 'JPEG', quality=88)
     return canvas.size
 
@@ -768,6 +777,21 @@ def list_photos(path):
     return [path]
 
 
+def out_stems(photos):
+    """Имена выходных папок по списку фото: имя файла без расширения (служебные символы → «_»), при
+    совпадении — суффикс _2, _3… photo_tags.py и photo_ocr.py зовут папки одинаково."""
+    used, names = set(), []
+    for path in photos:
+        stem = re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.splitext(os.path.basename(path))[0]).strip('_') or 'photo'
+        base, n = stem, 1
+        while base in used:
+            n += 1
+            base = '%s_%d' % (stem, n)
+        used.add(base)
+        names.append(base)
+    return names
+
+
 def process_photo(path, out_dir, min_score=0.5, scale=3.0, tile_max=1400, long_side=2000, pads=PADS):
     """Всё для одного фото в out_dir → содержимое tags.json (и печатает строку с временем)."""
     t0 = time.perf_counter()
@@ -784,7 +808,7 @@ def process_photo(path, out_dir, min_score=0.5, scale=3.0, tile_max=1400, long_s
     for t in found:
         bbox = to_units(t['bbox'], size_small)
         tags.append({'id': t['id'], 'bbox': bbox, 'quad': [to_units(q, size_small) for q in t['quad']],
-                     'angle': round(t['angle'], 1), 'score': round(t['score'], 3),
+                     'angle': round(t['angle'], 1), 'score': round(t['score'], 3), 'source': 'detector',
                      'cx': int(round((bbox[0] + bbox[2]) / 2.0))})
     full = load_full(path, orient)
     t_full = time.perf_counter()
@@ -832,9 +856,9 @@ def build_parser():
     ap.add_argument('--scale', type=float, default=3.0, help='во сколько раз увеличить кропы ценников (по умолчанию 3)')
     ap.add_argument('--min-score', type=float, default=0.5, dest='min_score',
                     help='порог скора рамки 0–1 (по умолчанию 0.5). Чем выше порог, тем меньше мусора (крупных '
-                         'надписей на этикетках), но часть настоящих ценников теряется: в пробе при 0.40 '
-                         'примерно 40 %% находок были не ценниками, при 0.5 рамок заметно меньше — пропущенные '
-                         'добирает шаг сопоставления по полосам. Если рамок мало или нет — снизьте до 0.4')
+                         'надписей на этикетках), но часть настоящих ценников теряется: при 0.5 примерно 40 %% '
+                         'находок — не ценники (читатель отбрасывает), пропущенные добирает шаг сопоставления '
+                         'по полосам. Если рамок мало или нет — снизьте до 0.4')
     ap.add_argument('--tile-max', type=int, default=1400, help='длинная сторона превью и полос в px (по умолчанию 1400)')
     ap.add_argument('--long', type=int, default=2000, help='длинная сторона рабочей копии для детекции (по умолчанию 2000)')
     return ap
@@ -870,14 +894,8 @@ def main(argv=None):
         return 1
     if not os.path.isdir(args.out):
         os.makedirs(args.out)
-    used, done, failed = set(), 0, 0
-    for path in photos:
-        stem = re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.splitext(os.path.basename(path))[0]).strip('_') or 'photo'
-        base, n = stem, 1
-        while base in used:
-            n += 1
-            base = '%s_%d' % (stem, n)
-        used.add(base)
+    done, failed = 0, 0
+    for path, base in zip(photos, out_stems(photos)):
         try:
             process_photo(path, os.path.join(args.out, base), args.min_score, args.scale, args.tile_max, args.long)
             done += 1

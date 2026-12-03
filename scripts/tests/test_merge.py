@@ -187,6 +187,22 @@ def test_validate_errors():
     assert 'low без единого замечания' in errs(good(confidence='low'))
 
 
+def test_validate_ocr_issue_kinds():
+    """Цена из шага OCR: конфликт двух чтений и строка, собранная только читателем, — известные замечания,
+    которые не бывают confidence high; конфликт требует двух alternatives и разрешает цену null."""
+    conflict = {'kind': 'price_conflict', 'alternatives': [15.0, 16.0], 'note': 'распознаватель 15, читатель 16'}
+    e, w, _ = check([good(name='A', price=None, confidence='low', issues=[conflict]),
+                     good(name='B', price=5.6, confidence='medium', issues=[{'kind': 'price_ocr_uncertain', 'note': '5,.60'}])])
+    assert not e and not any('неизвестный вид замечания' in x for x in w)
+    assert 'цена null' in errs(good(price=None, confidence='low', issues=[]))
+    assert 'price_conflict без alternatives' in errs(good(price=None, confidence='low', issues=[
+        dict(conflict, alternatives=[15.0]), dict(conflict, alternatives=None)]))
+    assert 'price_conflict несовместимо с confidence high' in errs(good(confidence='high', issues=[conflict]))
+    assert 'price_ocr_uncertain несовместимо с confidence high' in errs(
+        good(price=5.6, confidence='high', issues=[{'kind': 'price_ocr_uncertain', 'note': 'x'}]))
+    assert 'price_conflict' in cm.KIND_TEXT and 'price_ocr_uncertain' in cm.KIND_TEXT
+
+
 def test_validate_created_rules():
     assert 'не дата' in errs(good(), created='17.11.2026') and 'не дата' in errs(good(), created=None)
     assert 'позже самой поздней даты съёмки' in errs(good(), created='2026-11-18')

@@ -5,11 +5,12 @@
 Использование:
   python3 -I scripts/catalog_proposal.py validate <proposal.json> <каталог>
   python3 -I scripts/catalog_proposal.py apply <proposal.json> <каталог> [отбор] [-o out.json]
-  python3 -I scripts/catalog_proposal.py report <proposal.json> [--md]
-  uv run --with pillow --with cryptography scripts/catalog_proposal.py embed <proposal.json> <папка с фото> [-o out.json]
+  python3 -I scripts/catalog_proposal.py report <proposal.json> <каталог> [--md]
+  uv run --with pillow --with cryptography scripts/catalog_proposal.py embed <proposal.json> <каталог> <папка с фото> [-o out.json]
 
 <каталог> — JSON каталога / data.js / catalog.enc / папка приложения (для enc нужен
---password <пароль|@файл>, для папки с enc — ещё --from-enc).
+--password <пароль|@файл>, для папки с enc — ещё --from-enc). catalog обязателен для всех
+команд, включая embed, где он не используется.
 
 Отбор в apply (без флагов применяются только операции с accept:true; удаления — никогда):
   --all              не смотреть на accept, брать всё, кроме удалений

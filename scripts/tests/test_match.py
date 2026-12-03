@@ -300,3 +300,13 @@ def test_coverage_inferred_removals_are_flagged(snap):
     assert not v6                                   # обе водки найдены — удалять нечего
     rum = [o for o in ops(prop2, 'remove') if o['id'] == 'v8']
     assert not rum and rep2['not_covered_categories'] == ['whiskey', 'rum']
+
+
+def test_unknown_category_does_not_crash(snap):
+    """Товар с категорией, которой нет в каталоге (опечатка, категорию удалили), не роняет сопоставление."""
+    snap['products'].append({'id': 'v9', 'name': 'Странный товар', 'category': 'typo-cat', 'volume': '0.7 л', 'price': 9.9})
+    prop, rep = run(snap, [item("Jack Daniel's Tennessee Whiskey", '0.7 л', 31.5)])
+    assert rep['not_covered_categories'] == ['whiskey', 'vodka', 'rum', 'typo-cat']   # незнакомая — в конце списка
+    assert ops(prop, 'remove') == []
+    prop2, _ = run(snap, [item("Jack Daniel's Tennessee Whiskey", '0.7 л', 31.5)], {'complete': True})
+    assert 'v9' not in [o['id'] for o in ops(prop2, 'remove')]               # по ней удаления не предлагаются

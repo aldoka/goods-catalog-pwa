@@ -12,8 +12,11 @@ data-URI. ВАЖНО: копия НЕ зашифрована (plaintext цен) 
 """
 import argparse
 import base64
+import datetime
+import json
 import mimetypes
 import os
+import re
 import sys
 import urllib.request
 
@@ -31,7 +34,6 @@ def to_data_uri(path):
 
 def embed_img(img, dirpath):
     """img → data-URI (локальный img/… или https://…); иначе вернуть как есть."""
-    import re
     if not img:
         return img
     if img.startswith('img/'):
@@ -69,12 +71,11 @@ def main():
         q['img'] = embed_img(p.get('img'), args.dir)
         items.append(q)
 
-    import datetime
     inline = ('<script>\n// Автономная сборка каталога %s — данные и фото внутри одного файла.\n'
               'const CATEGORIES = %s;\n\nconst PRODUCTS = %s;\n</script>') % (
         datetime.date.today().isoformat(),
-        __import__('json').dumps(obj['categories'], ensure_ascii=False, indent=2),
-        __import__('json').dumps(items, ensure_ascii=False, indent=2))
+        json.dumps(obj['categories'], ensure_ascii=False, indent=2),
+        json.dumps(items, ensure_ascii=False, indent=2))
     tag = '<script src="data.js"></script>'
     if tag not in html:
         cc.die('в index.html не найден тег %r' % tag)

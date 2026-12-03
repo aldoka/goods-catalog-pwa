@@ -49,7 +49,9 @@ SOFT_ISSUES = {'tag_date_unreadable', 'code_unreadable', 'edge_partial'}
 KIND_TEXT = {
     'price_unclear': 'цена читается неуверенно', 'price_unknown': 'цена не читается',
     'price_invalid': 'цена в нераспознаваемом виде', 'price_outlier': 'цена сильно отличается от базы',
-    'duplicate_price_conflict': 'на разных фото разные цены', 'name_unclear': 'название читается неуверенно',
+    'duplicate_price_conflict': 'на разных фото разные цены',
+    'price_conflict': 'распознаватель и читатель прочитали цену по-разному',
+    'price_ocr_uncertain': 'строку цены собрал только читатель', 'name_unclear': 'название читается неуверенно',
     'name_unknown': 'название не прочитано', 'volume_unclear': 'объём разобран неуверенно',
     'volume_unknown': 'объём не виден', 'volume_mismatch': 'другой объём, чем в базе',
     'age_mismatch': 'другой возраст выдержки', 'tag_ambiguous': 'неясно, какой ценник к какому товару',
@@ -324,6 +326,10 @@ def build_proposal(extracted, snap, date=None):
     date = date or extracted.get('created') or datetime.date.today().isoformat()
     cat_ids = [c['id'] for c in snap.get('categories', []) if c.get('id')]
     cat_name = {c['id']: c.get('name', c['id']) for c in snap.get('categories', []) if c.get('id')}
+
+    def cat_key(c):     # порядок категорий как в каталоге; категории, которой в каталоге нет, — в конец
+        return (cat_ids.index(c), '') if c in cat_ids else (len(cat_ids), c)
+
     prods = [p for p in snap.get('products', []) if p.get('id')]
     items = _dedup(extracted.get('items') or [])
     report = {'date': date, 'items': [], 'hold_ids': [], 'notes': []}
@@ -495,7 +501,7 @@ def build_proposal(extracted, snap, date=None):
         if p['id'] not in matched_ids and p['id'] not in hold and p['category'] in covered:
             per_cat[p['category']].append(p)
     order = ['new', 'restore', 'price', 'update', 'remove']
-    for cat, ps in sorted(per_cat.items(), key=lambda kv: cat_ids.index(kv[0])):
+    for cat, ps in sorted(per_cat.items(), key=lambda kv: cat_key(kv[0])):
         n_active = sum(1 for p in active if p['category'] == cat)
         doubt = len(ps) >= 2 and len(ps) / n_active > REMOVE_SHARE
         gen = []
@@ -520,7 +526,7 @@ def build_proposal(extracted, snap, date=None):
     out['summary'] = {'new': count('new'), 'restore': count('restore'), 'price': count('price'),
                       'update': count('update'), 'remove': count('remove'), 'seen': len(seen_ids),
                       'disputes': disputed, 'hold': len(hold)}
-    not_covered = sorted({p['category'] for p in active if p['category'] not in covered}, key=cat_ids.index)
+    not_covered = sorted({p['category'] for p in active if p['category'] not in covered}, key=cat_key)
     notes = []
     if extracted.get('note'):
         notes.append(str(extracted['note']))

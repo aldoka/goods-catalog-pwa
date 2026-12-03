@@ -24,7 +24,8 @@
 
 Проверка (--check-only и после слияния): ошибки — нет name; price null без price_unknown (или другого
 разрешающего замечания); цена не число; code не 7 цифр; confidence не из набора; evidence вне списка фото
-или без bbox; price_unclear без alternatives; дубль «название+объём»; created — не дата или позже самой
+или без bbox; price_unclear без alternatives; price_conflict без двух alternatives; price_conflict и
+price_ocr_uncertain при confidence high; дубль «название+объём»; created — не дата или позже самой
 поздней даты съёмки. Предупреждения — high при замечаниях (кроме мягких SOFT_ISSUES); code без
 code_confidence high; объём в названии; ценник далеко от товара и др.
 
@@ -49,12 +50,17 @@ CODE_RE = re.compile(r'^\d{7}$')
 KINDS = {'price_unclear', 'price_unknown', 'price_invalid', 'name_unclear', 'name_unknown',
          'volume_unclear', 'volume_unknown', 'tag_ambiguous', 'tag_date_unreadable',
          'code_unclear', 'code_unreadable', 'edge_partial', 'duplicate_suspect',
-         'duplicate_price_conflict', 'low_resolution', 'glare', 'occlusion', 'currency'}
+         'duplicate_price_conflict', 'low_resolution', 'glare', 'occlusion', 'currency',
+         'price_conflict', 'price_ocr_uncertain'}
 CATS = {'vodka', 'vodka_premium', 'gin', 'rum', 'liqueurs', 'vermouth', 'whiskey', 'cognac', 'brandy',
         'tequila', 'sparkling', 'wine', 'other'}
 CAT_FIX = {'liqueur': 'liqueurs'}      # опечатки, которые чиним молча
 CONF = {'high', 'medium', 'low'}
-NO_PRICE_OK = {'price_unknown', 'price_invalid', 'duplicate_price_conflict', 'price_unclear', 'tag_ambiguous'}
+# цена null допустима только с одним из этих замечаний; price_conflict — OCR и читатель прочитали цену по-разному,
+# price_ocr_uncertain — цену дал читатель по строке, которую OCR не собрал: оба несовместимы с confidence high
+NO_PRICE_OK = {'price_unknown', 'price_invalid', 'duplicate_price_conflict', 'price_unclear', 'tag_ambiguous',
+               'price_conflict'}
+OCR_ISSUES = {'price_conflict', 'price_ocr_uncertain'}
 CODE_SIM_MIN = 0.3                     # артикул склеивает только совместимые названия
 
 
@@ -324,6 +330,8 @@ def validate(obj, allowed_photos, taken, processed=(), partial=False):
                 warn.append('%s: замечание %s без пояснения note' % (tag, i['kind']))
             if i['kind'] == 'price_unclear' and not (isinstance(i.get('alternatives'), list) and i['alternatives']):
                 err.append('%s: price_unclear без alternatives' % tag)
+            if i['kind'] == 'price_conflict' and not (isinstance(i.get('alternatives'), list) and len(i['alternatives']) >= 2):
+                err.append('%s: price_conflict без alternatives [цена OCR, цена читателя]' % tag)
             if i.get('bbox') is not None and not bbox_ok(i['bbox']):
                 err.append('%s: bbox замечания %s неверный %r' % (tag, i['kind'], i.get('bbox')))
         if conf == 'low' and not kinds:
@@ -333,6 +341,9 @@ def validate(obj, allowed_photos, taken, processed=(), partial=False):
                 tag, ', '.join(sorted(k for k in kinds if k not in cm.SOFT_ISSUES))))
         if 'price_unclear' in kinds and conf == 'high':
             err.append('%s: price_unclear несовместимо с confidence high' % tag)
+        if kinds & OCR_ISSUES and conf == 'high':
+            err.append('%s: %s несовместимо с confidence high — уверенность не выше medium' % (
+                tag, ', '.join(sorted(kinds & OCR_ISSUES))))
         ev = it.get('evidence')
         if not isinstance(ev, list) or not ev:
             err.append('%s: evidence пуст — нужно хотя бы одно фото' % tag)

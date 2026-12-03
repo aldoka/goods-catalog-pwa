@@ -57,10 +57,6 @@ def summary_line(snap):
     """Короткая строка сводки без цен (для консоли и чата)."""
     active = sum(1 for p in snap['products'] if not p.get('deleted'))
     deleted = len(snap['products']) - active
-    stale = 0
-    for p in snap['products']:
-        if not p.get('deleted') and p.get('seen_at') and p['seen_at'] < snap['taken_at']:
-            stale += 1
     return '%d позиций (из них удалённых: %d), %d категорий, снято %s' % (
         len(snap['products']), deleted, len(snap['categories']), snap['taken_at'])
 
@@ -78,7 +74,7 @@ def main():
         obj = cc.load_catalog(args.src, args.password, prefer='enc' if args.from_enc else None)
     except (cc.JsParseError, OSError, ValueError) as e:
         cc.die('не удалось прочитать каталог: %s' % e)
-    warn = [w for w in cc.validate_catalog(obj) if 'фото не найден' not in w]
+    warn = cc.validate_catalog(obj)
     for w in warn:
         print('ПРЕДУПРЕЖДЕНИЕ: %s' % w, file=sys.stderr)
 

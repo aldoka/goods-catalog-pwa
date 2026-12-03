@@ -11,6 +11,7 @@
 файл. Формат совместим с index.html: AES-256-GCM, PBKDF2-SHA256 (250000 итераций).
 """
 import argparse
+import json
 import os
 import sys
 
@@ -45,7 +46,7 @@ def main():
 
     # самопроверка: расшифровать тем же паролем
     with open(out, encoding='utf-8') as f:
-        roundtrip = cc.decrypt_catalog(__import__('json').load(f), args.password)
+        roundtrip = cc.decrypt_catalog(json.load(f), args.password)
     if roundtrip != obj:
         cc.die('roundtrip-проверка не сошлась')
 

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Сборка скилла catalog-photo-update: копия в репозитории и zip для chat.z.ai.
+"""Синхронизация копий скиллов и сборка zip для chat.z.ai.
 
 Использование:
   python3 -I scripts/skill_pack.py              # синхронизировать .zcode/skills → skill/ и собрать dist/*.zip
   python3 -I scripts/skill_pack.py --check      # только проверить, что копии совпадают (код 1, если нет)
-  python3 -I scripts/skill_pack.py --no-zip     # только синхронизировать копию в репозитории
+  python3 -I scripts/skill_pack.py --no-zip     # только синхронизировать копии в репозитории
 
-Рабочая копия скилла — .zcode/skills/catalog-photo-update/ (её читает ZCode),
-копия в репозитории — skill/catalog-photo-update/ (для git). В zip кладутся
-SKILL.md, references/, скрипты из scripts/ и UPLOAD.md с инструкцией; два
-варианта: с папкой в корне архива и «плоский» (файлы в корне) — какой примет
-chat.z.ai, заранее неизвестно.
+Рабочие копии скиллов — .zcode/skills/<имя>/ (их читает ZCode), копии в репозитории —
+skill/<имя>/ (для git). Синхронизируются оба скилла: catalog-photo-update и goods-catalog.
+В zip кладётся только catalog-photo-update: SKILL.md, references/, скрипты из scripts/ и
+UPLOAD.md с инструкцией; два варианта: с папкой в корне архива и «плоский» (файлы в корне) —
+какой примет chat.z.ai, заранее неизвестно.
 """
 import argparse
 import os
@@ -19,13 +19,12 @@ import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NAME = 'catalog-photo-update'
-SRC = os.path.join(ROOT, '.zcode', 'skills', NAME)
-DST = os.path.join(ROOT, 'skill', NAME)
-DIST = os.path.join(ROOT, 'dist')
+SKILLS = ('catalog-photo-update', 'goods-catalog')
+ZIP_SKILL = 'catalog-photo-update'
 SCRIPTS = ('catalog_common.py', 'catalog_snapshot.py', 'catalog_match.py', 'catalog_proposal.py',
            'catalog_annotate.py', 'photo_tiles.py', 'photo_crop.py', 'photo_exif.py', 'extracted_merge.py',
-           'photo_tags.py')
+           'photo_tags.py', 'photo_ocr.py')
+DIST = os.path.join(ROOT, 'dist')
 UPLOAD_MD = u'''# Скилл «Обновление каталога по фото» — инструкция
 
 1. Этот архив — скилл в формате Agent Skills: папка с SKILL.md и вложенными файлами.
@@ -55,8 +54,16 @@ def list_files(d):
     return out
 
 
-def sync(src=SRC, dst=DST):
-    """Копировать src → dst (только внутри dst; лишние файлы в dst удаляются)."""
+def skill_src(name):
+    return os.path.join(ROOT, '.zcode', 'skills', name)
+
+
+def skill_dst(name):
+    return os.path.join(ROOT, 'skill', name)
+
+
+def sync(src, dst):
+    """Копировать src → dst (только внутри dst; лишние файлы в dst удаляются) → список изменений."""
     if not os.path.isdir(src):
         raise SystemExit('ОШИБКА: нет скилла %s' % src)
     changed = []
@@ -80,27 +87,29 @@ def sync(src=SRC, dst=DST):
     return changed
 
 
-def check():
-    a, b = set(list_files(SRC)), set(list_files(DST))
+def check(src, dst):
+    """Расхождения копий: файлы только в одной из них и файлы с разным содержимым."""
+    a, b = set(list_files(src)), set(list_files(dst))
     diffs = sorted(a.symmetric_difference(b))
     for rel in sorted(a & b):
-        with open(os.path.join(SRC, rel), 'rb') as fa, open(os.path.join(DST, rel), 'rb') as fb:
+        with open(os.path.join(src, rel), 'rb') as fa, open(os.path.join(dst, rel), 'rb') as fb:
             if fa.read() != fb.read():
                 diffs.append(rel + ' (отличается)')
     return diffs
 
 
-def build_zip():
+def build_zip(name):
     """Два архива в dist/: с папкой скилла в корне и плоский (файлы в корне)."""
     if not os.path.isdir(DIST):
         os.makedirs(DIST)
-    entries = [(os.path.join(DST, rel), rel) for rel in list_files(DST)]
+    dst = skill_dst(name)
+    entries = [(os.path.join(dst, rel), rel) for rel in list_files(dst)]
     entries += [(os.path.join(ROOT, 'scripts', s), 'scripts/' + s)
                 for s in SCRIPTS if os.path.exists(os.path.join(ROOT, 'scripts', s))]
     made = []
     for flat in (False, True):
-        path = os.path.join(DIST, NAME + ('-flat' if flat else '') + '.zip')
-        prefix = '' if flat else NAME + '/'
+        path = os.path.join(DIST, name + ('-flat' if flat else '') + '.zip')
+        prefix = '' if flat else name + '/'
         with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
             for src, rel in entries:
                 z.write(src, prefix + rel)
@@ -110,21 +119,25 @@ def build_zip():
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Синхронизация копии скилла и сборка zip')
+    ap = argparse.ArgumentParser(description='Синхронизация копий скиллов и сборка zip')
     ap.add_argument('--check', action='store_true', help='только сравнить копии')
     ap.add_argument('--no-zip', action='store_true', help='не собирать zip')
     args = ap.parse_args()
     if args.check:
-        diffs = check()
-        if diffs:
-            print('Копии скилла различаются:\n  ' + '\n  '.join(diffs))
-            sys.exit(1)
-        print('OK: skill/%s совпадает с .zcode/skills/%s' % (NAME, NAME))
-        return
-    changed = sync()
-    print('Копия в репозитории: %s' % ('без изменений' if not changed else 'обновлено ' + ', '.join(changed)))
+        bad = 0
+        for name in SKILLS:
+            diffs = check(skill_src(name), skill_dst(name))
+            if diffs:
+                bad += 1
+                print('Копии скилла %s различаются:\n  ' % name + '\n  '.join(diffs))
+            else:
+                print('OK: skill/%s совпадает с .zcode/skills/%s' % (name, name))
+        sys.exit(1 if bad else 0)
+    for name in SKILLS:
+        changed = sync(skill_src(name), skill_dst(name))
+        print('%s: копия в репозитории %s' % (name, 'без изменений' if not changed else 'обновлено ' + ', '.join(changed)))
     if not args.no_zip:
-        for p in build_zip():
+        for p in build_zip(ZIP_SKILL):
             print('OK: %s (%d КБ)' % (p, os.path.getsize(p) // 1024))
 
 

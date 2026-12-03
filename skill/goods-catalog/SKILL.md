@@ -2,7 +2,7 @@
 name: goods-catalog
 metadata:
   author: Z.AI
-  version: "1.2"
+  version: "1.3"
 description: >
   Сопровождение личного каталога товаров (PWA-приложение): правка данных, шифрование
   catalog.enc, публикация GitHub Pages, поиск и проверка товарных фото, пересборка
@@ -43,18 +43,22 @@ description: >
   - `catalog_syntaxcheck.py <dir>` — проверка data.js/source.json на парсинг;
   - `catalog_singlefile.py <dir> <out.html>` — автономная копия одним файлом
     (данные + фото data-URI внутри; plaintext, только лично);
-  - для обновления по фото — `catalog_snapshot.py`, `catalog_match.py`,
-    `catalog_proposal.py` (validate/apply/report/embed), `catalog_annotate.py`,
-    `photo_tiles.py` (см. скилл catalog-photo-update). Тесты:
-    `uv run --with pytest --with pillow --with cryptography python -m pytest scripts/tests -q`.
-  Старые z-ai-скрипты (fetch_images.py, vlm_check.py, csv2catalog.py) не
-  перенесены: фото ищутся инструментом image-search, распознавание —
-  видением самой модели; csv2catalog.py при необходимости написать заново.
+  - для обновления по фото — `photo_tiles.py`, `photo_tags.py`, `photo_ocr.py` (локальный OCR
+    ценников, нужен Python 3.12: `uv run --python 3.12 --with rapidocr --with onnxruntime --with pillow
+    python -I scripts/photo_ocr.py …`), `photo_crop.py`,
+    `photo_exif.py`, `extracted_merge.py`, `catalog_snapshot.py`, `catalog_match.py`,
+    `catalog_proposal.py` (validate/apply/report/embed), `catalog_annotate.py`
+    (см. скилл catalog-photo-update). Тесты:
+    `uv run --with pytest --with pillow --with cryptography --with opencv-python-headless --with numpy python -m pytest scripts/tests -q`.
+  Отдельных скриптов поиска фото и распознавания нет: фото ищутся инструментом
+  image-search, распознавание — видением самой модели.
 - Пароль каталога хранится отдельно, не в репозитории
   (`scripts/catalog-password.txt`, в git не добавлять).
 - Реальные данные (источник для шифрования): `scripts/catalog-data/catalog-real.json`
-  (формат `{categories, products}`; в оригинальном проекте — 103 позиции,
-  id `v1`–`v103`, 5 категорий). Позиции без цен — `scripts/catalog-data/unpriced.json`.
+  (формат `{categories, products}`). id исходных позиций — `v` + номер строки CSV
+  владельца (пропуски — строки без цены). На 2026-12-02, после первого прогона по фото:
+  183 позиции, id `v2`–`v191`, 12 категорий. Позиции без цены, не внесённые в каталог, —
+  `scripts/catalog-data/unpriced.json`.
 
 ## Правила (нарушать нельзя)
 
@@ -101,12 +105,13 @@ description: >
 первые 25 строк `data.js`. Не пересоздавать скрипты и фото заново — всё уже
 в `scripts/` и `img/`. Демо-цены в data.js — ориентиры, не реальные.
 Пересинхронизация с каноном: `git -C . pull` (workspace = клон репозитория).
-Копии скиллов для git — в `skill/`; синхронизация и zip для chat.z.ai:
-`python3 -I scripts/skill_pack.py` (для catalog-photo-update), `--check` — сверить.
+Копии скиллов для git — в `skill/`; синхронизация обеих копий и zip для chat.z.ai
+(собирается только catalog-photo-update): `python3 -I scripts/skill_pack.py`,
+`--check` — сверить копии, не записывая.
 
 ## Локальная проверка
 
 `python3 -m http.server 8080` в корне workspace → http://127.0.0.1:8080/
 (нужен http, не file:// — иначе crypto.subtle недоступен и пароль-гейт
-не заработает). Пароль локально для тестов — любой, которым зашифрован
-текущий `catalog.enc`; реальный пароль знает только владелец.
+не заработает). Пароль — `@scripts/catalog-password.txt`; для тестов шифруйте демо-данные
+в /tmp с тестовым паролем, реальный `catalog.enc` не трогайте.
