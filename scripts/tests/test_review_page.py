@@ -64,18 +64,28 @@ def test_detector_refines_tag_and_fine_line_needs_matching_price(tmp_path):
     write(tag_dir / 'tags.json', {'tags': [{'id': 3, 'bbox': [125, 612, 275, 658]}, {'id': 4, 'bbox': [125, 800, 275, 850]}]})
     write(tag_dir / 'read.json', [{'id': 3, 'is_tag': True, 'price': 20.5, 'line': 'Виски тест 0,7л 40%'},
                                   {'id': 4, 'is_tag': True, 'price': 99, 'line': 'Чужой ценник'}])
+    write(tag_dir / 'ocr.json', {'tags': [{'id': 3, 'status': 'ok', 'price': 20.5, 'price_raw': '20,50 EUR'},
+                                          {'id': 4, 'status': 'partial', 'price': None, 'price_raw': '99'}]})
     src = rp.Source(str(tmp_path / 'no-photos'), str(tmp_path / 'tags'))
     assert src.snap('img_0001', [120, 610, 280, 660]) == (3, [125, 612, 275, 658])
     assert src.snap('img_0001', [120, 700, 280, 760]) is None                 # рамки детектора там нет
     assert src.line('img_0001', 3, 20.5) == 'Виски тест 0,7л 40%'
     assert src.line('img_0001', 3, 21) is None                                # цена не совпала — строка не показывается
     assert src.path('img_0001.jpg') is None                                    # папки с фото нет — позиция без фрагмента
-    prop = {'version': 2, 'items': [{'op': 'new', 'id': 'a', 'name': 'Тест', 'price': 20.5,
-                                     'evidence': [{'photo': 'IMG_0001.JPG', 'bbox': [100, 200, 300, 600], 'price_bbox': [120, 610, 280, 660]}]}]}
+    assert src.ocr['img_0001'] == {'3': ('ok', 20.5, '20,50 EUR'), '4': ('partial', None, '99')}
+    tag = {'photo': 'IMG_0001.JPG', 'bbox': [100, 200, 300, 600], 'price_bbox': [120, 610, 280, 660]}
+    prop = {'version': 2, 'items': [
+        {'op': 'new', 'id': 'a', 'name': 'Тест', 'price': 20.5, 'evidence': [tag]},
+        {'op': 'new', 'id': 'b', 'name': 'Без цены', 'price': None, 'evidence': [dict(tag, price_bbox=[125, 800, 275, 850])]},
+        {'op': 'new', 'id': 'c', 'name': 'Мимо рамки', 'price': 5, 'evidence': [dict(tag, price_bbox=[330, 610, 390, 660])]},
+    ]}
     out = tmp_path / 'review'
     rp.main(['--proposal', write(tmp_path / 'p.json', prop), '--snapshot', str(tmp_path / 'no-snapshot.json'),
              '--photos', str(tmp_path / 'photos'), '--tags', str(tmp_path / 'tags'), '-o', str(out)])
-    assert data_of(out)['items'][0]['ev'][0]['line'] == 'Виски тест 0,7л 40%'
+    ev = [it['ev'][0] for it in data_of(out)['items']]
+    assert ev[0]['line'] == 'Виски тест 0,7л 40%' and ev[0]['ocr'] == {'status': 'ok', 'price': 20.5, 'raw': '20,50 EUR'}
+    assert ev[1]['ocr']['status'] == 'partial' and ev[1]['line'] is None       # OCR не собрал цену — читателю её не дали
+    assert ev[2]['ocr'] is None and ev[2]['tag']                                # рамки детектора рядом нет — ценник из предложения
 
 
 def test_full_tag_and_inside_keep_the_frame(tmp_path):

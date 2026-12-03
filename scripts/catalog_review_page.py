@@ -23,8 +23,10 @@ update-proposal.reviewed.json (обновлённые галочки и прав
 Рамка ценника уточняется по детектору (work/tags/<фото>/tags.json), если центр найденной
 рамки лежит в price_bbox; поля ценника — доли ширины рамки цены, как в photo_tags.py.
 Мелкая строка ценника берётся из read.json и показывается, только если прочитанная
-читателем цена совпала с ценой позиции. Шаблон страницы — catalog_review_page.html рядом
-со скриптом. Если Pillow нет — запускается через uv run --with pillow.
+читателем цена совпала с ценой позиции; цена локального распознавателя (photo_ocr.py,
+ocr.json) показывается у ценника как второе машинное чтение — совпало с ценой позиции
+или нет. Шаблон страницы — catalog_review_page.html рядом со скриптом. Если Pillow
+нет — запускается через uv run --with pillow.
 """
 import argparse
 import functools
@@ -108,7 +110,8 @@ def union(*rects):
 
 
 class Source:
-    """Исходные фото и то, что нашёл детектор ценников (photo_tags.py)."""
+    """Исходные фото и то, что нашли по ним photo_tags.py (рамки ценников), photo_ocr.py (цены OCR)
+    и дешёвый читатель (read.json — мелкая строка)."""
 
     def __init__(self, photos_dir, tags_dir):
         self.paths = {}
@@ -117,11 +120,11 @@ class Source:
                 b, ext = os.path.splitext(f)
                 if ext.lower() in IMG_EXT:
                     self.paths[b.lower()] = os.path.join(photos_dir, f)
-        self.tags, self.reads = {}, {}
+        self.tags, self.reads, self.ocr = {}, {}, {}
         if tags_dir and os.path.isdir(tags_dir):
             for base in sorted(os.listdir(tags_dir)):
                 d = os.path.join(tags_dir, base)
-                tj, rj = os.path.join(d, 'tags.json'), os.path.join(d, 'read.json')
+                tj, rj, oj = os.path.join(d, 'tags.json'), os.path.join(d, 'read.json'), os.path.join(d, 'ocr.json')
                 if not os.path.isfile(tj):
                     continue
                 try:
@@ -130,7 +133,11 @@ class Source:
                     if os.path.isfile(rj):
                         rows = json.load(open(rj, encoding='utf-8'))
                         self.reads[base.lower()] = {str(x.get('id')): (x.get('price'), x.get('line')) for x in rows if isinstance(x, dict)}
-                except (OSError, ValueError):
+                    if os.path.isfile(oj):
+                        rows = json.load(open(oj, encoding='utf-8')).get('tags') or []
+                        self.ocr[base.lower()] = {str(x.get('id')): (x.get('status'), x.get('price'), x.get('price_raw'))
+                                                  for x in rows if isinstance(x, dict)}
+                except (OSError, ValueError, AttributeError):
                     continue
 
     def path(self, photo):
@@ -337,7 +344,7 @@ def build(args):
             if f.endswith('.jpg'):
                 os.remove(os.path.join(crops.dir, f))
 
-    photos, rows, stat = {}, [], {'ev': 0, 'tag': 0, 'snapped': 0, 'line': 0, 'nophoto': 0}
+    photos, rows, stat = {}, [], {'ev': 0, 'tag': 0, 'snapped': 0, 'line': 0, 'ocr': 0, 'ocr_same': 0, 'nophoto': 0}
     for n, it in enumerate(items, 1):
         row = item_row(n, it, old)
         for e in (it.get('evidence') or []):
@@ -351,7 +358,7 @@ def build(args):
             size = img.size
             ph = photos.setdefault(base, {'base': base, 'path': path, 'boxes': [], 'rows': []})
             prod = to_px(e['bbox'], size) if valid(e.get('bbox')) else None
-            tag, line = None, None
+            tag, line, ocr = None, None, None
             if valid(e.get('price_bbox')):
                 rect = to_px(e['price_bbox'], size)
                 hit = src.snap(base, e['price_bbox'])
@@ -359,13 +366,21 @@ def build(args):
                     rect, stat['snapped'] = to_px(hit[1], size), stat['snapped'] + 1
                     line = src.line(base, hit[0], it.get('price'))
                     stat['line'] += bool(line)
+                    o = src.ocr.get(base, {}).get(str(hit[0]))       # цена локального распознавателя по этой же рамке
+                    if o and o[0] in ('ok', 'partial'):
+                        ocr = {'status': o[0], 'price': o[1], 'raw': o[2]}
+                        if o[0] == 'ok':                              # у правки без поля price сверяемся с ценой каталога
+                            eff = it.get('price') if it.get('price') not in (None, '') else row.get('old', {}).get('price')
+                            stat['ocr'] += 1
+                            stat['ocr_same'] += eff is not None and o[1] == eff
                 tag, stat['tag'] = full_tag(rect), stat['tag'] + 1
             ctx, region, s = context_crop(img, prod, tag, [to_px(x['bbox'], size) for x in row['issues'] if x['bbox']])
             k = len(row['ev'])
             row['ev'].append({'photo': base, 'partial': bool(e.get('partial')), 'ctx': crops.add(ctx, 'ctx-%d-%d' % (n, k), 70),
                               'pos': thumb_pos(ctx.size, region, s, prod, tag), 'region': to_units(region, size),
                               'prod': crops.add(product_crop(img, prod), 'prod-%d-%d' % (n, k), 76) if prod else None,
-                              'tag': crops.add(tag_crop(img, tag), 'tag-%d-%d' % (n, k), 80) if tag else None, 'line': line})
+                              'tag': crops.add(tag_crop(img, tag), 'tag-%d-%d' % (n, k), 80) if tag else None,
+                              'line': line, 'ocr': ocr})
             anchor = prod or tag
             ph['boxes'].append((n, anchor))
             cx, cy = center(anchor)
@@ -408,7 +423,7 @@ def build(args):
             'hot': [{'n': n, 'x': r[0] * sx / over.size[0] * 100.0, 'y': r[1] * sy / over.size[1] * 100.0,
                      'w': (r[2] - r[0]) * sx / over.size[0] * 100.0, 'h': (r[3] - r[1]) * sy / over.size[1] * 100.0}
                     for n, r in ph['boxes']],
-            'shelves': shelf_list,
+            'shelves': shelf_list, 'all': [n for sh in shelf_list for n in sh['items']],
         })
 
     order = [n for ph in photos_out for sh in ph['shelves'] for n in sh['items']]
@@ -429,8 +444,8 @@ def build(args):
         fh.write(tpl.replace('__DATA__', blob))
     files = os.listdir(crops.dir) if os.path.isdir(crops.dir) else []
     total = sum(os.path.getsize(os.path.join(crops.dir, f)) for f in files) / 1048576.0
-    print('позиций %d, фрагментов %d (с ценником %d, рамка уточнена детектором %d, мелкая строка подтверждена ценой %d), фото %d, без файла фото %d' %
-          (len(rows), stat['ev'], stat['tag'], stat['snapped'], stat['line'], len(photos_out), stat['nophoto']))
+    print('позиций %d, фрагментов %d (с ценником %d, рамка уточнена детектором %d, мелкая строка подтверждена ценой %d; OCR ok %d — совпадает с ценой позиции %d), фото %d, без файла фото %d' %
+          (len(rows), stat['ev'], stat['tag'], stat['snapped'], stat['line'], stat['ocr'], stat['ocr_same'], len(photos_out), stat['nophoto']))
     print('%s (%.0f КБ) + %s (%d файлов, %.1f МБ)' % (out_path, os.path.getsize(out_path) / 1024.0, crops.dir, crops.n, total))
 
 

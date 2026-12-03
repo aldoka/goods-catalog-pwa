@@ -19,6 +19,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .small{font-size:12.5px}
 .old{color:var(--muted);text-decoration:line-through}
 .new,.price{color:var(--gold)}
+.st.ok{color:var(--green)}
+.st.bad{color:var(--red)}
+.st.edit{color:var(--gold)}
+.st.seen{color:var(--muted)}
 
 .top{position:sticky;top:0;z-index:20;background:rgba(17,24,39,.97);border-bottom:1px solid var(--line);padding:8px 16px 6px}
 .h-row{display:flex;justify-content:space-between;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
@@ -27,15 +31,21 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .bar{height:5px;background:var(--panel2);border-radius:3px;overflow:hidden;margin:6px 0}
 .bar i{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
 .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.tools .grow{flex:1 1 170px}
+.tools .grow{flex:1 1 150px}
 .chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);white-space:nowrap;font-size:13.5px}
 .chip.on{background:var(--blue);border-color:var(--blue);color:#0b1220;font-weight:650}
 .btn{padding:5px 11px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);white-space:nowrap;font-size:13.5px}
 .btn:hover{border-color:var(--muted)}
+.btn:disabled{opacity:.4;cursor:default;border-color:var(--line)}
 .btn.g{border-color:var(--green);color:var(--green)}
+.btn.g:hover:not(:disabled){background:var(--green);color:#0b1220}
 .btn.r{border-color:var(--red);color:var(--red)}
+.btn.r:hover:not(:disabled){background:var(--red);color:#0b1220}
 .btn.primary{background:var(--blue);border-color:var(--blue);color:#0b1220;font-weight:650}
-input[type=text],input[type=search],.cmt{font:inherit;color:var(--text);background:#0b1220;border:1px solid var(--line);border-radius:8px;padding:5px 10px;min-width:0}
+.btn.armed{background:var(--red);border-color:var(--red);color:#0b1220;font-weight:650}
+.btn.mini{padding:2px 9px;font-size:12.5px}
+.btn.on{box-shadow:inset 0 0 0 2px var(--muted)}
+input[type=text],input[type=search],select,.cmt{font:inherit;color:var(--text);background:#0b1220;border:1px solid var(--line);border-radius:8px;padding:5px 10px;min-width:0}
 input[type=search]{width:100%}
 kbd{font:11px/1 system-ui;border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:4px;opacity:.7}
 details.note{font-size:13px;color:var(--muted)}
@@ -43,20 +53,25 @@ details.note summary{cursor:pointer}
 .only-narrow{display:none}
 
 main{padding:0 16px 60px;max-width:1560px;margin:0 auto}
+.bulkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);font-size:13.5px}
 section.ph{margin-top:22px}
 .ph-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.ph-t{display:flex;align-items:center;gap:12px;flex:1 1 320px;min-width:0}
+.ph-t{display:flex;align-items:center;gap:12px;flex:1 1 300px;min-width:0}
 .ph-t img{width:72px;height:54px;object-fit:cover;border-radius:6px;flex:none}
 .ph-t b{font-size:16px}
 .prog{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--panel2);font-size:12.5px;color:var(--muted)}
+.acts2{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .overview{margin:10px 0 4px}
 .ov-w{position:relative;display:inline-block;max-width:100%;border-radius:10px;overflow:hidden}
 .ov-w img{display:block;max-width:100%;height:auto}
 .hs{position:absolute;border:2px solid transparent;border-radius:4px}
-.hs i{position:absolute;left:0;top:0;min-width:22px;padding:0 5px;border-radius:4px;background:var(--green);color:#0b1220;font:650 12px/18px system-ui;font-style:normal;text-align:center}
+.hs i{position:absolute;left:0;top:0;min-width:22px;padding:0 5px;border-radius:4px;background:rgba(17,24,39,.88);border:1px solid var(--green);color:var(--green);font:650 12px/18px system-ui;font-style:normal;text-align:center}
+.hs.ok i{background:var(--green);border-color:var(--green);color:#0b1220}
+.hs.bad i{background:var(--red);border-color:var(--red);color:#0b1220}
+.hs.edit i{background:var(--gold);border-color:var(--gold);color:#0b1220}
 .hs:hover,.hs:focus-visible{border-color:#fff}
 .shelf{margin-top:14px}
-.shelf-h{font-size:13.5px;color:var(--muted);margin-bottom:8px;padding-bottom:4px;border-bottom:1px dashed var(--line)}
+.shelf-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);margin-bottom:8px;padding-bottom:4px;border-bottom:1px dashed var(--line)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
 
 .card{display:grid;grid-template-columns:150px 1fr auto;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px}
@@ -75,10 +90,9 @@ section.ph{margin-top:22px}
 .conf{font-weight:600}
 .conf.medium{color:var(--gold)}
 .conf.low{color:var(--red)}
-.st.ok{color:var(--green)}
-.st.bad{color:var(--red)}
-.st.edit{color:var(--gold)}
-.st.seen{color:var(--muted)}
+.ocrchip{padding:0 6px;border-radius:6px;font-size:11.5px;font-weight:650;line-height:17px}
+.ocrchip.ok{color:var(--green);border:1px solid var(--green)}
+.ocrchip.diff{color:var(--red);border:1px solid var(--red)}
 .name{font-weight:650;font-size:15px;line-height:1.3;word-break:break-word}
 .name:hover{color:var(--blue)}
 .meta{font-size:13.5px;margin-top:2px}
@@ -94,6 +108,9 @@ section.ph{margin-top:22px}
 
 .modal{position:fixed;inset:0;z-index:50;background:rgba(5,9,18,.92);overflow:auto;padding:14px}
 .m-box{max-width:1120px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px 16px}
+.m-box.st-ok{border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset}
+.m-box.st-bad{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
+.m-box.st-edit{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
 .m-h{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:-12px;background:var(--panel);z-index:2;padding:6px 0}
 .m-h .x{font-size:20px;color:var(--muted);padding:4px 10px}
 .m-grid{display:grid;grid-template-columns:minmax(0,4fr) minmax(300px,3fr);gap:18px}
@@ -110,6 +127,9 @@ figcaption{font-size:12.5px;color:var(--muted);margin:4px 0 2px}
 .pair figure.zoomed,.ctx.zoomed{overflow:auto;max-height:82vh;cursor:zoom-out}
 .pair figure.zoomed img,.ctx.zoomed img{width:auto;max-width:none}
 .m-side .ctx{margin-top:0}
+.ocr{margin-top:8px;padding:7px 10px;border-radius:8px;font-size:13.5px;background:#0b1220;border-left:3px solid var(--muted);color:var(--muted)}
+.ocr.ok{border-left-color:var(--green);color:var(--text)}
+.ocr.diff{border-left-color:var(--red);color:var(--text)}
 .notag{display:flex;align-items:center;justify-content:center;background:#0b111d;border:1px dashed var(--line);border-radius:8px;color:var(--muted);text-align:center;padding:20px;font-size:14px}
 details.map{margin-top:10px}
 details.map summary{cursor:pointer;color:var(--muted);font-size:13.5px}
@@ -135,10 +155,10 @@ details.map summary{cursor:pointer;color:var(--muted);font-size:13.5px}
 .m-nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:6px}
 .auto{font-size:13px;color:var(--muted)}
 .auto .short{display:none}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:10px 16px;max-width:90vw}
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;max-width:640px;width:calc(100% - 32px)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;display:flex;gap:14px;align-items:center;background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:10px 16px;max-width:92vw;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;max-width:720px;width:calc(100% - 32px)}
 dialog::backdrop{background:rgba(5,9,18,.8)}
-dialog textarea{width:100%;min-height:220px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--text);background:#0b1220;border:1px solid var(--line);border-radius:8px;padding:8px}
+dialog textarea{width:100%;min-height:260px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--text);background:#0b1220;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}
 dialog .m-nav{margin-top:10px}
 
 @media (max-width:860px){
@@ -184,10 +204,10 @@ dialog .m-nav{margin-top:10px}
     <button class="chip" data-mode="new">Новые</button>
     <button class="chip" data-mode="update">Правки</button>
     <button class="chip" data-mode="remove">Убрать</button>
+    <select id="kind" aria-label="Замечание"><option value="">Любое замечание</option></select>
     <span class="grow"><input type="search" id="q" placeholder="Поиск: название, id или №"></span>
     <button class="btn primary" id="bExport">Скачать предложение</button>
-    <button class="btn" id="bSummary">Сводка</button>
-    <button class="btn" id="bDecisions">Решения</button>
+    <button class="btn" id="bSummary">Итоги</button>
   </div>
   <div class="h-row"><span class="sub" id="subline"></span><span class="sub" id="shown"></span></div>
   <details class="note" id="noteBox"><summary>Примечание к предложению</summary><div id="noteText"></div></details>
@@ -195,8 +215,10 @@ dialog .m-nav{margin-top:10px}
 <main id="list"></main>
 
 <div class="modal" id="m" hidden><div class="m-box" id="mbox"></div></div>
-<dialog id="dlg"><textarea id="dlgText" readonly></textarea>
-  <div class="m-nav"><span class="muted small" id="dlgHint"></span><span><button class="btn" id="dlgCopy">Копировать</button> <button class="btn" id="dlgClose">Закрыть</button></span></div>
+<dialog id="dlg">
+  <div class="m-nav"><span><button class="chip on" data-tab="summary">Сводка</button> <button class="chip" data-tab="proposal">Предложение (JSON)</button> <button class="chip" data-tab="decisions">Решения (JSON)</button></span><button class="btn" id="dlgClose">Закрыть</button></div>
+  <textarea id="dlgText" readonly></textarea>
+  <div class="m-nav"><span class="muted small" id="dlgHint"></span><span><button class="btn" id="dlgCopy">Копировать</button> <button class="btn primary" id="dlgDownload">Скачать</button></span></div>
 </dialog>
 
 <script type="application/json" id="d">__DATA__</script>
@@ -209,6 +231,7 @@ dialog .m-nav{margin-top:10px}
   const OP = {new: 'новый', update: 'правка', price: 'цена', restore: 'восстановить', remove: 'убрать'};
   const KIND = {
     price_unclear: 'цена читается неуверенно', price_unknown: 'цена не читается', price_outlier: 'цена сильно отличается от базы',
+    price_conflict: 'распознаватель и читатель прочитали цену по-разному', price_ocr_uncertain: 'строку цены собрал только читатель',
     duplicate_price_conflict: 'на разных фото разные цены', name_unclear: 'название читается неуверенно',
     volume_unclear: 'объём разобран неуверенно', volume_unknown: 'объём не виден', volume_mismatch: 'другой объём, чем в базе',
     tag_ambiguous: 'неясно, какой ценник к какому товару', code_unclear: 'артикул читается неуверенно',
@@ -220,24 +243,50 @@ dialog .m-nav{margin-top:10px}
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const money = v => (v == null || v === '' || !(Number(v) >= 0)) ? '—'
     : Number(v).toLocaleString('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
+  const plural = (n, one, few, many) => { n = Math.abs(n) % 100; const d = n % 10; if (n > 10 && n < 20) return many; if (d > 1 && d < 5) return few; if (d === 1) return one; return many; };
 
-  /* ---- решения: № позиции → {d: ok | bad | edit, f: правка полей, c: комментарий}; хранятся в браузере ---- */
+  /* ---- решения: № позиции → {d: ok | bad | edit, f: правка полей, c: комментарий, sig: подпись позиции};
+          хранятся в браузере под контрольной суммой предложения ---- */
   const KEY = 'catalog-review:' + D.key;
-  let S = {dec: {}, seen: {}}, persistent = true;
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw){ const s = JSON.parse(raw); S = {dec: s.dec && typeof s.dec === 'object' ? s.dec : {}, seen: s.seen && typeof s.seen === 'object' ? s.seen : {}}; }
-  } catch (e){ persistent = false; }
+  const sigOf = it => [it.op, it.id, it.name, it.volume, it.price].join('|');
+  let S = {dec: {}, seen: {}}, persistent = true, lastBulk = null;
+  const normalize = s => ({dec: s && s.dec && typeof s.dec === 'object' ? s.dec : {},
+                           seen: s && s.seen && typeof s.seen === 'object' ? s.seen : {}});
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e){ persistent = false; } }
+  (function load(){
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e){ persistent = false; }
+    if (raw){
+      try { S = normalize(JSON.parse(raw)); } catch (e){ S = {dec: {}, seen: {}}; }
+    } else if (persistent){
+      /* предложение пересобрано: решения переносятся по совпадающимся позициям (операция · id · название · объём · цена) */
+      try {
+        const bySig = {};
+        D.items.forEach(it => { bySig[sigOf(it)] = it.n; });
+        for (let i = 0; i < localStorage.length; i++){
+          const k = localStorage.key(i);
+          if (k.indexOf('catalog-review:') !== 0 || k === KEY) continue;
+          const s = normalize(JSON.parse(localStorage.getItem(k)));
+          Object.keys(s.dec).forEach(n => { const m = bySig[s.dec[n].sig]; if (m && !S.dec[m]) S.dec[m] = Object.assign({}, s.dec[n]); });
+        }
+      } catch (e){ S = {dec: {}, seen: {}}; }
+    }
+    let fixed = false;                                   // записи прежней версии страницы — без подписи позиции
+    Object.keys(S.dec).forEach(n => { const it = byN.get(Number(n)); if (it && S.dec[n] && !S.dec[n].sig){ S.dec[n].sig = sigOf(it); fixed = true; } });
+    /* «Верно» по позиции без цены (его ставила прежняя версия страницы) решения не означает — в каталог она не попадает */
+    Object.keys(S.dec).forEach(n => { const it = byN.get(Number(n)); if (it && S.dec[n] && S.dec[n].d === 'ok' && (it.op === 'new' || it.op === 'price') && (it.price == null || it.price === '')){ delete S.dec[n]; fixed = true; } });
+    if (fixed) save();
+  })();
   const decOf = n => S.dec[n] && S.dec[n].d ? S.dec[n] : null;
   const eff = it => { const d = decOf(it.n); return d && d.d === 'edit' && d.f ? Object.assign({}, it, d.f) : it; };
-  function decide(n, d, f, c){
-    const prev = S.dec[n] || {};
-    S.dec[n] = {d: d, f: f || null, c: c != null ? c : (prev.c || '')};
+  const needsCheck = it => it.confidence !== 'high' || it.issues.length > 0;
+  function setDecision(n, d, f){
+    const it = byN.get(n), prev = S.dec[n] || {};
+    S.dec[n] = {d: d, f: f || null, c: prev.c || '', sig: sigOf(it)};
     S.seen[n] = 1;
-    save(); refresh(n); progress();
   }
-  function noteComment(n, c){ if (!S.dec[n]) S.dec[n] = {d: '', f: null, c: ''}; S.dec[n].c = c; save(); }
+  function decide(n, d, f){ setDecision(n, d, f); save(); refreshAll(); }
+  function noteComment(n, c){ if (!S.dec[n]) S.dec[n] = {d: '', f: null, c: '', sig: sigOf(byN.get(n))}; S.dec[n].c = c; save(); }
 
   /* ---- тексты ---- */
   function changed(a, b){ return b != null && b !== '' && String(a) !== String(b); }
@@ -246,9 +295,10 @@ dialog .m-nav{margin-top:10px}
   }
   function updateDiff(it, f, cls){
     const o = it.old;
-    const priceLine = (f.price == null || f.price === '')
-      ? `<div class="${cls || 'fld'}"><span class="muted">цена</span><span>на ценнике не прочитана — в каталоге останется <b>${money(o.price)}</b></span></div>`
-      : (Number(o.price) !== Number(f.price) ? diffLine('цена', o.price != null ? money(o.price) : null, money(f.price), cls) : '');
+    /* у правки поле price может отсутствовать — тогда цена в каталоге не меняется; это не «цена не прочитана» */
+    const priceLine = hasPrice(f.price)
+      ? (Number(o.price) !== Number(f.price) ? diffLine('цена', o.price != null ? money(o.price) : null, money(f.price), cls) : '')
+      : `<div class="${cls || 'fld'}"><span class="muted">цена в каталоге</span><span><b>${money(o.price)}</b>${cls ? '' : ' — предложением не меняется'}</span></div>`;
     return [diffLine('название', o.name, f.name, cls), diffLine('объём', o.volume, f.volume, cls), priceLine,
             diffLine('артикул', o.code, f.code, cls)].join('');
   }
@@ -258,19 +308,49 @@ dialog .m-nav{margin-top:10px}
     if (it.op === 'update' && it.old){
       const lines = updateDiff(it, f, 'dl');
       return `<div class="muted">${esc(o.name)}</div>` + (lines ? `<div class="meta">${lines}</div>` : '<div class="muted">без изменений — подтвердить и обновить дату проверки</div>');
-    }
-    if (it.op === 'price' || it.op === 'restore') return `<div>${money(f.price)}${it.old_price != null && it.old_price !== f.price ? ` <span class="muted">(было ${money(it.old_price)})</span>` : ''}${f.volume ? ' · ' + esc(f.volume) : ''}</div>`;
+    }    if (it.op === 'price' || it.op === 'restore') return `<div>${money(f.price)}${it.old_price != null && it.old_price !== f.price ? ` <span class="muted">(было ${money(it.old_price)})</span>` : ''}${f.volume ? ' · ' + esc(f.volume) : ''}</div>`;
     return `<div>${esc(f.volume || 'объём ?')} · <b class="price">${money(f.price)}</b>${f.code ? ` · <span class="muted">арт. ${esc(f.code)}</span>` : ''}</div>`;
   }
   function issueHtml(it){
     if (!it.issues.length) return '';
-    const shown = it.issues.slice(0, 2);
-    return `<div class="iss">${shown.map(x => `<div class="k">• ${esc(x.note || KIND[x.kind] || x.kind)}</div>`).join('')}${it.issues.length > 2 ? `<div class="muted">ещё ${it.issues.length - 2} замечаний</div>` : ''}</div>`;
+    return `<div class="iss">${it.issues.slice(0, 2).map(x => `<div class="k">• ${esc(x.note || KIND[x.kind] || x.kind)}</div>`).join('')}${it.issues.length > 2 ? `<div class="muted">ещё ${it.issues.length - 2} замечаний</div>` : ''}</div>`;
   }
   function confBadge(it){
     return it.confidence === 'high' ? '' : `<span class="conf ${it.confidence}">${it.confidence === 'low' ? '✖ нечитаемо' : '⚠ проверьте'}</span>`;
   }
   function catName(id){ return id ? (D.cats[id] || id) : ''; }
+  /* локальный распознаватель цен (photo_ocr.py): по этой же рамке ценника.
+     У правки без поля price сверяемся с ценой каталога — она и останется в товаре */
+  const hasPrice = v => v != null && v !== '';
+  function priceOf(it, f){ return hasPrice(f.price) ? f.price : (it.op === 'update' && it.old ? it.old.price : null); }
+  /* новую позицию или смену цены без цены каталог не принимает (validate: «применить нельзя») —
+     «Верно» для неё не ставится, в экспорте она остаётся неотмеченной */
+  const needsPrice = it => (it.op === 'new' || it.op === 'price') && !hasPrice(eff(it).price);
+  function ocrState(it, e, f){
+    const o = e && e.ocr;
+    if (!o || o.status !== 'ok') return '';
+    const p = priceOf(it, f);
+    return hasPrice(p) && Number(p) === Number(o.price) ? 'ok' : 'diff';
+  }
+  function ocrChipHtml(it, e, f){
+    const s = ocrState(it, e, f);
+    return s ? `<span class="ocrchip ${s}" title="Локальный распознаватель цен: ${s === 'ok' ? 'прочитал ту же цену' : 'прочитал другую цену — сверьте'}">OCR ${s === 'ok' ? '✓' : '≠'}</span>` : '';
+  }
+  function ocrHtml(it, e, f){
+    const o = e && e.ocr;
+    if (!o) return '';
+    let cls, text;
+    if (o.status !== 'ok'){ cls = ''; text = 'Распознаватель (OCR) не собрал строку цены' + (o.raw ? `: «${esc(o.raw)}»` : ''); }
+    else if (ocrState(it, e, f) === 'ok'){ cls = 'ok'; text = `Распознаватель (OCR): <b>${money(o.price)}</b> — та же цена, что в позиции`; }
+    else {
+      const p = priceOf(it, f);
+      cls = 'diff';
+      text = `Распознаватель (OCR): <b>${money(o.price)}</b> — `
+             + (hasPrice(p) ? 'не совпадает с ценой позиции (' + money(p) + '), сверьте по картинке' : 'в предложении цены нет')
+             + (hasPrice(f.price) ? '' : ' <button class="btn mini g" data-m="ocrtake">Взять цену с ценника</button>');
+    }
+    return `<div class="ocr ${cls}">${text}</div>`;
+  }
 
   /* ---- список ---- */
   function cardHtml(n){
@@ -279,7 +359,7 @@ dialog .m-nav{margin-top:10px}
     return `<article class="card" data-n="${n}">
       <button class="thumb" data-open="${n}" aria-label="Открыть №${n}">${e ? `<img loading="lazy" decoding="async" src="${e.ctx}" style="--pos:${e.pos}" alt="">` : '<span class="noimg">нет фото</span>'}</button>
       <div class="body">
-        <div class="l1"><span class="num">№${n}</span><span class="op ${esc(it.op)}">${OP[it.op] || esc(it.op)}</span>${confBadge(it)}<span class="st" data-st="${n}"></span>${it.ev.length > 1 ? `<span class="muted">${it.ev.length} фото</span>` : ''}</div>
+        <div class="l1"><span class="num">№${n}</span><span class="op ${esc(it.op)}">${OP[it.op] || esc(it.op)}</span>${confBadge(it)}<span class="st" data-st="${n}"></span>${ocrChipHtml(it, e, f)}${it.ev.length > 1 ? `<span class="muted">${it.ev.length} фото</span>` : ''}</div>
         <button class="name" data-open="${n}">${esc(f.name || it.id || 'Без названия')}</button>
         <div class="meta">${metaHtml(it, f)}</div>
         ${cat ? `<div class="muted small">${esc(cat)}</div>` : ''}
@@ -297,67 +377,94 @@ dialog .m-nav{margin-top:10px}
       `<button class="hs" data-open="${h.n}" style="left:${h.x}%;top:${h.y}%;width:${Math.max(h.w, 1.2)}%;height:${Math.max(h.h, 1.2)}%" title="№${h.n}"><i>${h.n}</i></button>`).join('');
   }
   function build(){
-    let html = '';
+    let html = `<div class="bulkbar" id="bulkbar"><span id="bulkInfo"></span><button class="btn g" data-bulk="ok" data-scope="all" data-label="✓ одобрить нерешённые"></button><button class="btn r" data-bulk="bad" data-scope="all" data-label="✗ отклонить нерешённые"></button></div>`;
     D.photos.forEach(ph => {
       html += `<section class="ph" data-ph="${ph.i}">
         <div class="ph-h">
           <button class="ph-t" data-collapse="${ph.i}"><img src="${ph.mini}" alt=""><span><b>${esc(ph.base)}</b> <span class="muted">· ${esc(ph.title)}</span><span class="prog" data-prog="${ph.i}"></span></span></button>
-          <button class="btn" data-overview="${ph.i}">Полка целиком</button>
+          <div class="acts2">
+            <button class="btn mini g" data-bulk="ok" data-scope="ph" data-i="${ph.i}" data-label="✓ одобрить нерешённые"></button>
+            <button class="btn mini r" data-bulk="bad" data-scope="ph" data-i="${ph.i}" data-label="✗ отклонить нерешённые"></button>
+            <button class="btn" data-overview="${ph.i}">Полка целиком</button>
+          </div>
         </div>
         <div class="overview" hidden><div class="ov-w"><img alt="${esc(ph.base)}">${hotspotsHtml(ph)}</div>
           <div class="muted small">Номера — позиции предложения; нажмите на рамку, чтобы открыть карточку.${ph.note ? ' ' + esc(ph.note) : ''}</div></div>
-        <div class="ph-body">${ph.shelves.map(sh => `<div class="shelf"><div class="shelf-h">Полка ${sh.k} · ${sh.items.length} поз.</div><div class="grid">${sh.items.map(cardHtml).join('')}</div></div>`).join('')}</div>
+        <div class="ph-body">${ph.shelves.map((sh, k) =>
+          `<div class="shelf"><div class="shelf-h"><span>Полка ${sh.k} · ${sh.items.length} поз.</span><button class="btn mini g" data-bulk="ok" data-scope="shelf" data-i="${ph.i}" data-sh="${k}" data-label="✓ вся полка"></button></div>
+          <div class="grid">${sh.items.map(cardHtml).join('')}</div></div>`).join('')}</div>
       </section>`;
     });
     const rest = D.order.filter(n => !byN.get(n).ev.length);
     if (rest.length){
-      html += `<section class="ph" data-ph="x"><div class="ph-h"><div class="ph-t"><span><b>Без фото на витрине</b><span class="prog" data-prog="x"></span></span></div></div>
-        <div class="ph-body"><div class="shelf"><div class="shelf-h">Убрать из каталога · ${rest.length} поз. — сверьте с полкой целиком</div><div class="grid">${rest.map(cardHtml).join('')}</div></div></div></section>`;
+      html += `<section class="ph" data-ph="x"><div class="ph-h"><div class="ph-t"><span><b>Без фото на витрине</b><span class="prog" data-prog="x"></span></span></div>
+        <div class="acts2"><button class="btn mini r" data-bulk="bad" data-scope="rest" data-label="✗ отклонить все — оставить в каталоге"></button><button class="btn mini g" data-bulk="ok" data-scope="rest" data-label="✓ одобрить все удаления"></button></div></div>
+        <div class="ph-body"><div class="shelf"><div class="shelf-h"><span>Предлагается убрать · ${rest.length} поз. — сверьте с полкой целиком</span></div><div class="grid">${rest.map(cardHtml).join('')}</div></div></div></section>`;
     }
     $('#list').innerHTML = html;
   }
-  function refresh(n){
-    const el = $(`[data-st="${n}"]`), it = byN.get(n);
-    if (!el) return applyFilter();
-    const d = decOf(n), card = el.closest('.card'), f = eff(it);
+  function refreshCard(it){
+    const card = $('.card[data-n="' + it.n + '"]');
+    if (!card) return;
+    const d = decOf(it.n), f = eff(it);
     card.classList.toggle('ok', !!d && d.d === 'ok');
     card.classList.toggle('bad', !!d && d.d === 'bad');
     card.classList.toggle('edit', !!d && d.d === 'edit');
-    el.className = 'st ' + (d ? d.d : (S.seen[n] ? 'seen' : ''));
-    el.textContent = d ? (d.d === 'ok' ? '✓ подтверждено' : d.d === 'bad' ? '✗ отклонено' : '✎ поправлено') : (S.seen[n] ? 'просмотрено' : '');
+    const st = $('.st', card);
+    st.className = 'st ' + (d ? d.d : (S.seen[it.n] ? 'seen' : ''));
+    st.textContent = d ? (d.d === 'ok' ? '✓ подтверждено' : d.d === 'bad' ? '✗ отклонено' : '✎ поправлено') : (S.seen[it.n] ? 'просмотрено' : '');
     $('.name', card).textContent = f.name || it.id || 'Без названия';
     $('.meta', card).innerHTML = metaHtml(it, f);
-    applyFilter();
+  }
+  function stats(){
+    const c = {ok: 0, bad: 0, edit: 0, rest: 0, restOn: 0, check: 0};
+    D.items.forEach(it => {
+      const d = decOf(it.n);
+      if (d) c[d.d]++;
+      else { c.rest++; if (it.accept) c.restOn++; if (needsCheck(it)) c.check++; }
+    });
+    return c;
+  }
+  function scopeItems(scope, i, sh){
+    if (scope === 'all') return D.order;
+    if (scope === 'rest') return D.order.filter(n => !byN.get(n).ev.length);
+    const ph = D.photos[Number(i)];
+    return scope === 'ph' ? ph.all : ph.shelves[Number(sh)].items;
   }
   function progress(){
-    let solved = 0, seen = 0;
-    D.items.forEach(it => { if (decOf(it.n)) solved++; if (S.seen[it.n] || S.dec[it.n]) seen++; });
-    $('#bar').style.width = (100 * solved / Math.max(1, D.items.length)) + '%';
-    $('#pcount').textContent = `Решено ${solved} из ${D.items.length} · просмотрено ${seen}`;
-    D.photos.forEach(ph => {
-      let s = 0, t = 0;
-      ph.shelves.forEach(sh => sh.items.forEach(n => { t++; if (decOf(n)) s++; }));
-      const el = $(`[data-prog="${ph.i}"]`);
-      if (el) el.textContent = `${s}/${t}`;
+    const c = stats(), total = D.items.length, solved = c.ok + c.bad + c.edit;
+    $('#bar').style.width = (100 * solved / Math.max(1, total)) + '%';
+    $('#pcount').innerHTML = `<span class="st ok">✓ одобрено ${c.ok}</span> · <span class="st bad">✗ отклонено ${c.bad}</span> · <span class="st edit">✎ поправлено ${c.edit}</span>`
+      + ` · не рассмотрено ${c.rest} (из них отмечено в предложении ${c.restOn}) · требуют проверки ${c.check}`;
+    const solvedOf = list => list.filter(n => decOf(n)).length;
+    D.photos.forEach(ph => { const el = $(`[data-prog="${ph.i}"]`); if (el) el.textContent = solvedOf(ph.all) + '/' + ph.all.length; });
+    const rest = scopeItems('rest'), rx = $('[data-prog="x"]');
+    if (rx) rx.textContent = solvedOf(rest) + '/' + rest.length;
+    const left = D.items.filter(it => !decOf(it.n)).length, todo = $('.chip[data-mode="todo"]');
+    if (todo) todo.textContent = `Нерешённые · ${left}`;
+    $$('.hs').forEach(h => {
+      const d = decOf(Number(h.dataset.open));
+      h.classList.toggle('ok', !!d && d.d === 'ok');
+      h.classList.toggle('bad', !!d && d.d === 'bad');
+      h.classList.toggle('edit', !!d && d.d === 'edit');
     });
-    const rest = D.order.filter(n => !byN.get(n).ev.length);
-    const rx = $('[data-prog="x"]');
-    if (rx) rx.textContent = `${rest.filter(n => decOf(n)).length}/${rest.length}`;
-    $$('.chip[data-mode]').forEach(c => {
-      const m = c.dataset.mode;
-      if (m !== 'todo') return;
-      const left = D.items.filter(it => !decOf(it.n)).length;
-      c.textContent = `Нерешённые · ${left}`;
+    $$('[data-bulk]').forEach(b => {
+      if (b.dataset.armed === '1') return;
+      const free = scopeItems(b.dataset.scope, b.dataset.i, b.dataset.sh).filter(n => !decOf(n) && visible(byN.get(n)));
+      b.textContent = b.dataset.label + (free.length ? ' (' + free.length + ')' : '');
+      b.disabled = !free.length;
     });
   }
+  function refreshAll(){ D.items.forEach(refreshCard); applyFilter(); progress(); }
 
   /* ---- отбор ---- */
-  const F = {mode: 'all', q: ''};
+  const F = {mode: 'all', q: '', kind: ''};
   function visible(it){
     if (F.q && !((it.name || '').toLowerCase().includes(F.q) || String(it.n) === F.q || (it.id || '').toLowerCase().includes(F.q)
                  || (it.old && (it.old.name || '').toLowerCase().includes(F.q)))) return false;
+    if (F.kind && !it.issues.some(x => x.kind === F.kind)) return false;
     if (F.mode === 'todo') return !decOf(it.n);
-    if (F.mode === 'checked') return it.confidence !== 'high' || it.issues.length > 0;
+    if (F.mode === 'checked') return needsCheck(it);
     return F.mode === 'all' || it.op === F.mode;
   }
   function applyFilter(){
@@ -365,7 +472,11 @@ dialog .m-nav{margin-top:10px}
     $$('.card').forEach(c => { const v = visible(byN.get(Number(c.dataset.n))); c.hidden = !v; if (v) shown++; });
     $$('.shelf').forEach(sh => { sh.hidden = !$('.card:not([hidden])', sh); });
     $$('section.ph').forEach(s => { s.hidden = !$('.shelf:not([hidden])', s); });
-    $('#shown').textContent = F.mode === 'all' && !F.q ? '' : `Показано ${shown}`;
+    const filtered = F.mode !== 'all' || !!F.q || !!F.kind;
+    $('#shown').textContent = filtered ? 'Показано ' + shown : '';
+    const free = D.order.filter(n => visible(byN.get(n)) && !decOf(n)).length;
+    $('#bulkInfo').textContent = (filtered ? 'В текущем отборе: ' + shown + ' ' + plural(shown, 'позиция', 'позиции', 'позиций') + ', нерешённых: ' + free
+                                              : 'Во всём предложении нерешённых: ' + free) + '. Массовое решение действует только на нерешённые позиции.';
   }
 
   /* ---- карточка (просмотр с увеличением) ---- */
@@ -385,6 +496,7 @@ dialog .m-nav{margin-top:10px}
     } else {
       lines = row('Название', f.name) + row('Объём', f.volume) + row('Цена', money(f.price)) + row('Артикул', f.code) + row('Категория', catName(f.category));
     }
+    if (needsPrice(it)) lines += '<div class="err">Цены нет — в каталог такая позиция не попадёт. Внесите цену («Поправить») или отклоните.</div>';
     return `<div class="m-info">${lines}<div class="muted small">id: ${esc(it.id || '—')} · уверенность: ${it.confidence}</div></div>`;
   }
   function editForm(f){
@@ -393,8 +505,9 @@ dialog .m-nav{margin-top:10px}
       <button class="btn g" data-m="save">Сохранить правку</button><span class="err" data-m="err"></span></div>`;
   }
   function fillModal(){
-    const it = byN.get(cur.n), e = it.ev[cur.ei], f = eff(it), ph = e ? photoBy.get(e.photo) : null;
-    const d = S.dec[it.n] || {};
+    const it = byN.get(cur.n), e = it.ev[cur.ei], f = eff(it), ph = e ? photoBy.get(e.photo) : null, d = decOf(it.n);
+    const stCls = d ? d.d : (S.seen[it.n] ? 'seen' : '');
+    const stText = d ? (d.d === 'ok' ? '✓ подтверждено' : d.d === 'bad' ? '✗ отклонено' : '✎ поправлено') : (S.seen[it.n] ? 'просмотрено, решения нет' : '');
     let media = '';
     if (e){
       media += `<div class="pair">
@@ -402,12 +515,15 @@ dialog .m-nav{margin-top:10px}
           ${e.tag ? `<figure><img src="${e.tag}" alt="Ценник"><figcaption>Ценник${e.line ? `<div class="muted">мелкая строка, как прочёл распознаватель: ${esc(e.line)}</div>` : ''}</figcaption></figure>`
                   : '<div class="notag">Своего ценника в кадре нет</div>'}
         </div>
+        ${ocrHtml(it, e, f)}
         <figure class="ctx"><img src="${e.ctx}" alt="Место на полке"><figcaption>Место на полке · ${esc(e.photo)}${e.partial ? ' · срезано краем кадра' : ''} · зелёная рамка — товар, синяя — ценник, красная — сомнение. Нажмите на любую картинку, чтобы рассмотреть.</figcaption></figure>`;
     }
     const issues = it.issues.length ? `<div class="m-issues">${it.issues.map(x =>
       `<div class="k"><span class="kchip">${esc(KIND[x.kind] || x.kind)}</span>${x.note ? ' ' + esc(x.note) : ''}${x.alternatives && x.alternatives.length ? ` <span class="muted">(варианты: ${esc(x.alternatives.join(' / '))})</span>` : ''}${x.bbox ? ' <span class="muted">— красная рамка</span>' : ''}</div>`).join('')}</div>` : '';
-    $('#mbox').innerHTML = `
-      <div class="m-h"><div><span class="num">№${it.n}</span> <span class="op ${esc(it.op)}">${OP[it.op] || esc(it.op)}</span> ${confBadge(it)} <span class="muted">${D.order.indexOf(it.n) + 1} из ${D.order.length}</span></div><button class="x" data-m="close" aria-label="Закрыть">✕</button></div>
+    const box = $('#mbox');
+    box.className = 'm-box ' + (d ? 'st-' + d.d : '');
+    box.innerHTML = `
+      <div class="m-h"><div><span class="num">№${it.n}</span> <span class="op ${esc(it.op)}">${OP[it.op] || esc(it.op)}</span> ${confBadge(it)} <span class="muted">${D.order.indexOf(it.n) + 1} из ${D.order.length}</span>${stText ? ` <span class="st ${stCls}">${stText}</span>` : ''}</div><button class="x" data-m="close" aria-label="Закрыть">✕</button></div>
       <div class="m-grid ${e ? '' : 'solo'}">
         <div class="m-media">
           ${media}
@@ -418,14 +534,14 @@ dialog .m-nav{margin-top:10px}
           ${infoHtml(it, f)}
           ${issues}
           ${it.note ? `<div class="muted">${esc(it.note)}</div>` : ''}
-          <div class="m-edit" ${d.d === 'edit' ? '' : 'hidden'}>${editForm(f)}</div>
-          <div class="m-cmt"><input class="cmt" data-m="cmt" placeholder="Комментарий (необязательно): почему ошибка или что поправлено" value="${esc(d.c || '')}"></div>
+          <div class="m-edit" ${d && d.d === 'edit' ? '' : 'hidden'}>${editForm(f)}</div>
+          <div class="m-cmt"><input class="cmt" data-m="cmt" placeholder="Комментарий (необязательно): почему ошибка или что поправлено" value="${esc(d && d.c || '')}"></div>
           <div class="m-acts">
-            <button class="btn g" data-m="ok">✓ Верно <kbd>Y</kbd></button>
-            <button class="btn r" data-m="bad">✗ Ошибка <kbd>N</kbd></button>
-            <button class="btn" data-m="edit">✎ Поправить <kbd>E</kbd></button>
+            <button class="btn g ${d && d.d === 'ok' ? 'on' : ''}" data-m="ok">✓ Верно <kbd>Y</kbd></button>
+            <button class="btn r ${d && d.d === 'bad' ? 'on' : ''}" data-m="bad">✗ Ошибка <kbd>N</kbd></button>
+            <button class="btn ${d && d.d === 'edit' ? 'on' : ''}" data-m="edit">✎ Поправить <kbd>E</kbd></button>
           </div>
-          <div class="m-nav"><button class="btn" data-m="prev">← Назад <kbd>←</kbd></button><label class="auto"><input type="checkbox" data-m="auto" ${autoNext ? 'checked' : ''}> <span class="long">после решения — следующая позиция</span><span class="short">дальше автоматически</span></label><button class="btn" data-m="next">Далее <kbd>→</kbd></button></div>
+          <div class="m-nav"><button class="btn" data-m="prev">← Назад <kbd>←</kbd></button><label class="auto"><input type="checkbox" data-m="auto" ${autoNext ? 'checked' : ''}> <span class="long">после решения — следующая нерешённая</span><span class="short">дальше автоматически</span></label><button class="btn" data-m="next">Далее <kbd>→</kbd></button></div>
           <div class="muted small keys">Клавиши: ← → листать · Y — верно · N — ошибка · E — поправить · Esc — закрыть</div>
           ${persistent ? '' : '<div class="err">Браузер не сохраняет прогресс — не перезагружайте страницу.</div>'}
         </div>
@@ -440,20 +556,37 @@ dialog .m-nav{margin-top:10px}
     fillModal();
     $('#m').hidden = false;
     document.body.classList.add('locked');
-    refresh(n); progress();
+    refreshAll();
   }
   function closeModal(){ cur = null; $('#m').hidden = true; document.body.classList.remove('locked'); }
-  function step(dir){
-    if (!cur) return;
+  /* следующая видимая в отборе позиция по кольцу, удовлетворяющая условию (или null) */
+  function nextItem(dir, pred){
     const len = D.order.length, i = D.order.indexOf(cur.n);
     for (let k = 1; k <= len; k++){
-      const j = (i + dir * k + 2 * len) % len, it = byN.get(D.order[j]);
-      if (visible(it)){ openModal(it.n); return; }
+      const it = byN.get(D.order[(i + dir * k + 2 * len) % len]);
+      if (visible(it) && pred(it)) return it.n;
     }
-    closeModal();
-    toast('Это была последняя позиция в текущем отборе');
+    return null;
   }
-  function afterDecision(){ if (autoNext) step(1); else fillModal(); }
+  function step(dir){
+    const n = nextItem(dir, () => true);
+    if (n == null){ closeModal(); toast('В текущем отборе больше нет позиций'); }
+    else openModal(n);
+  }
+  /* после решения — следующая нерешённая, чтобы одна и та же позиция не предлагалась дважды */
+  function afterDecision(){
+    if (!autoNext) return fillModal();
+    const n = nextItem(1, it => !decOf(it.n));
+    if (n == null){ closeModal(); toastAction('Все позиции в текущем отборе решены', 'Скачать предложение', exportProposal); return; }
+    openModal(n);
+  }
+  /* «Верно» — с проверкой цены: позиция без цены остаётся нерешённой, пока не внесут цену.
+     next — решение из окна просмотра: после него открывается следующая нерешённая */
+  function approve(n, next){
+    if (needsPrice(byN.get(n))) return toast('Без цены позиция в каталог не попадает: внесите цену («Поправить») или отклоните');
+    decide(n, 'ok');
+    if (next) afterDecision();
+  }
   function showEdit(){ $('.m-edit', $('#m')).hidden = false; $('[data-f="name"]', $('#m')).focus(); }
   function readForm(){
     const f = {};
@@ -465,9 +598,57 @@ dialog .m-nav{margin-top:10px}
       if (!(p > 0)) return fail('Цена должна быть положительным числом');
       f.price = p;
     }
+    if (f.price === '' && needsPrice(byN.get(cur.n))) return fail('Без цены позиция в каталог не попадает — укажите цену');
     if (f.code !== '' && !/^\d{5,}$/.test(f.code)) return fail('Артикул — цифры');
     if (!f.name) return fail('Название не может быть пустым');
     return f;
+  }
+  /* цена позиции пустая, а распознаватель её прочитал — правка одним нажатием */
+  function takeOcrPrice(){
+    const it = byN.get(cur.n), f = eff(it), o = it.ev[cur.ei].ocr;
+    if (!o || o.status !== 'ok') return;
+    decide(cur.n, 'edit', {name: f.name, volume: f.volume || '', price: o.price, code: f.code || ''});
+    afterDecision();
+  }
+
+  /* ---- массовые решения (только по нерешённым позициям; отменяются) ---- */
+  let disarmTimer = null;
+  function disarm(btn){ if (btn.dataset.armed === '1'){ btn.dataset.armed = ''; btn.classList.remove('armed'); } }
+  function bulkClick(btn){
+    const list = scopeItems(btn.dataset.scope, btn.dataset.i, btn.dataset.sh).filter(n => !decOf(n) && visible(byN.get(n)));
+    if (!list.length) return toast('Нерешённых позиций здесь нет');
+    if (btn.dataset.bulk === 'ok'){
+      const k = list.filter(n => byN.get(n).op === 'remove').length;
+      if (k && btn.dataset.armed !== '1'){            // массовое одобрение удалений — в два нажатия
+        btn.dataset.armed = '1'; btn.classList.add('armed');
+        btn.textContent = 'Точно убрать ' + k + ' ' + plural(k, 'позицию', 'позиции', 'позиций') + '?';
+        clearTimeout(disarmTimer); disarmTimer = setTimeout(() => { disarm(btn); progress(); }, 6000);
+        return;
+      }
+    }
+    disarm(btn);
+    bulk(list, btn.dataset.bulk);
+  }
+  function bulk(list, d){
+    const noPrice = d === 'ok' ? list.filter(n => needsPrice(byN.get(n))) : [];
+    if (noPrice.length) list = list.filter(n => noPrice.indexOf(n) === -1);
+    if (!list.length) return toast('Здесь только позиции без цены — их решают по одной: внести цену или отклонить');
+    const undo = {};
+    list.forEach(n => { undo[n] = S.dec[n] ? JSON.parse(JSON.stringify(S.dec[n])) : null; setDecision(n, d); });
+    save(); lastBulk = undo; refreshAll();
+    if (cur && list.indexOf(cur.n) !== -1) fillModal();
+    const k = list.filter(n => byN.get(n).op === 'remove').length;
+    toastAction((d === 'ok' ? 'Одобрено: ' : 'Отклонено: ') + list.length + ' ' + plural(list.length, 'позиция', 'позиции', 'позиций')
+                + (k ? ' (из них удалений: ' + k + ')' : '') + (noPrice.length ? ' · без цены пропущено: ' + noPrice.length : ''), 'Отменить', null, ' data-undo="1"');
+  }
+  function undoBulk(){
+    if (!lastBulk) return;
+    Object.keys(lastBulk).forEach(n => { if (lastBulk[n]) S.dec[n] = lastBulk[n]; else delete S.dec[n]; });
+    lastBulk = null;
+    save(); refreshAll();
+    if (cur) fillModal();
+    hideToast();
+    toast('Массовое решение отменено');
   }
 
   /* ---- экспорт ---- */
@@ -485,7 +666,9 @@ dialog .m-nav{margin-top:10px}
     (out.items || []).forEach((it, i) => {
       const n = i + 1, d = decOf(n);
       if (!d) return;
-      it.accept = d.d !== 'bad';
+      /* решение по позиции без цены («Верно» от прежней версии страницы) в галочку не превращается — иначе validate не пропустит файл */
+      it.accept = d.d !== 'bad' && !needsPrice(it);
+      if (!it.accept && d.d !== 'bad') report.no_price = (report.no_price || 0) + 1;
       if (d.d === 'edit' && d.f) Object.keys(d.f).forEach(k => { if (d.f[k] === '' || d.f[k] == null) delete it[k]; else it[k] = d.f[k]; });
       report.decided++;
       report.decisions.push({n: n, op: it.op, id: it.id, name: it.name, decision: d.d, fields: d.f || null, comment: d.c || ''});
@@ -493,38 +676,60 @@ dialog .m-nav{margin-top:10px}
     return {out: out, report: report};
   }
   function summaryText(){
-    const c = {ok: 0, bad: 0, edit: 0, none: 0, noneOn: 0}, bad = [], edit = [];
+    const bad = [], edit = [];
+    let ok = 0, none = 0, noneOn = 0;
     D.items.forEach(it => {
       const d = decOf(it.n), title = it.op === 'new' ? (it.name || it.id) : ((it.old && it.old.name) || it.name || it.id);
-      if (!d){ c.none++; if (it.accept) c.noneOn++; }
-      else if (d.d === 'ok') c.ok++;
-      else if (d.d === 'bad'){ c.bad++; bad.push('№' + it.n + ' ' + title + (d.c ? ' — ' + d.c : '')); }
-      else { c.edit++; const f = d.f || {}; edit.push('№' + it.n + ' ' + (f.name || it.name || it.id) + ' · ' + (f.volume || it.volume || '—') + ' · ' + money(f.price != null && f.price !== '' ? f.price : it.price) + (f.code ? ' · арт. ' + f.code : '') + (d.c ? ' — ' + d.c : '')); }
+      if (!d){ none++; if (it.accept) noneOn++; }
+      else if (d.d === 'ok') ok++;
+      else if (d.d === 'bad') bad.push('№' + it.n + ' ' + title + (d.c ? ' — ' + d.c : ''));
+      else { const f = d.f || {}; edit.push('№' + it.n + ' ' + (f.name || it.name || it.id) + ' · ' + (f.volume || it.volume || '—') + ' · ' + money(hasPrice(f.price) ? f.price : it.price) + (f.code ? ' · арт. ' + f.code : '') + (d.c ? ' — ' + d.c : '')); }
     });
-    return [`Проверка глазами предложения от ${D.created}: подтверждено ${c.ok}, отклонено ${c.bad}, поправлено ${c.edit}, не рассмотрено ${c.none} (из них было отмечено ${c.noneOn}).`,
-            bad.length ? 'Отклонено: ' + bad.join('; ') : '', edit.length ? 'Поправлено: ' + edit.join('; ') : ''].filter(Boolean).join('\n');
+    const noPrice = D.items.filter(it => needsPrice(it) && (!decOf(it.n) || decOf(it.n).d !== 'bad')).map(it => '№' + it.n + ' ' + (it.name || it.id));
+    return [`Проверка глазами предложения от ${D.created}: подтверждено ${ok}, отклонено ${bad.length}, поправлено ${edit.length}, не рассмотрено ${none} (из них было отмечено ${noneOn}).`,
+            bad.length ? 'Отклонено: ' + bad.join('; ') : '', edit.length ? 'Поправлено: ' + edit.join('; ') : '',
+            noPrice.length ? 'Без цены — в каталог не попадут, пока не внести цену: ' + noPrice.join('; ') : ''].filter(Boolean).join('\n');
   }
+  function exportProposal(){
+    const r = reviewed();
+    download('update-proposal.reviewed.json', JSON.stringify(r.out, null, 1));
+    toast(r.report.no_price ? 'Скачано: update-proposal.reviewed.json · без цены остаются неотмеченными: ' + r.report.no_price : 'Скачано: update-proposal.reviewed.json');
+  }
+
+  /* ---- сообщения и окно итогов ---- */
   let toastTimer = null;
-  function toast(msg){
+  function hideToast(){ const el = $('.toast'); if (el) el.remove(); }
+  function toastAction(msg, actionLabel, action, actionAttr){
     let el = $('.toast');
     if (!el){ el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
-    el.textContent = msg;
+    el.innerHTML = '<span>' + esc(msg) + '</span>' + (actionLabel ? `<button class="btn"${actionAttr || ''}>${esc(actionLabel)}</button>` : '');
+    if (actionLabel && !actionAttr) $('button', el).addEventListener('click', () => { hideToast(); action(); });
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.remove(), 3500);
+    toastTimer = setTimeout(hideToast, actionLabel ? 15000 : 3500);
   }
-  function showDialog(text, hint){ $('#dlgText').value = text; $('#dlgHint').textContent = hint; $('#dlg').showModal(); }
+  const toast = msg => toastAction(msg);
+  let dlgTab = 'summary';
+  function openDialog(tab){
+    dlgTab = tab || dlgTab;
+    $$('#dlg [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === dlgTab));
+    const r = reviewed(), isSummary = dlgTab === 'summary';
+    $('#dlgText').value = isSummary ? summaryText() : JSON.stringify(dlgTab === 'proposal' ? r.out : r.report, null, 1);
+    $('#dlgHint').textContent = isSummary ? 'Скопируйте текст и вставьте его в чат' : 'Файл: ' + (dlgTab === 'proposal' ? 'update-proposal.reviewed.json' : 'review-decisions.json');
+    $('#dlgDownload').hidden = isSummary;
+    if (!$('#dlg').open) $('#dlg').showModal();
+  }
 
   /* ---- события ---- */
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-open],[data-act],[data-mode],[data-collapse],[data-overview],[data-m],[data-ev]');
+    const t = e.target.closest('[data-open],[data-act],[data-mode],[data-collapse],[data-overview],[data-m],[data-ev],[data-bulk],[data-tab],[data-undo]');
     if (!t) return;
     if (t.dataset.open !== undefined) return openModal(Number(t.dataset.open));
-    if (t.dataset.act) return decide(Number(t.dataset.n), t.dataset.act);
+    if (t.dataset.act) return t.dataset.act === 'ok' ? approve(Number(t.dataset.n)) : decide(Number(t.dataset.n), t.dataset.act);
     if (t.dataset.mode){
       F.mode = t.dataset.mode;
       $$('.chip[data-mode]').forEach(c => c.classList.toggle('on', c === t));
       closeTools(); markTools();
-      return applyFilter();
+      return refreshAll();
     }
     if (t.dataset.collapse !== undefined){
       const body = $('.ph-body', t.closest('section'));
@@ -539,65 +744,79 @@ dialog .m-nav{margin-top:10px}
       t.textContent = ov.hidden ? 'Полка целиком' : 'Свернуть полку';
       return;
     }
-    if (t.dataset.ev !== undefined){ cur.ei = Number(t.dataset.ev); return fillModal(); }
+    if (t.dataset.bulk) return bulkClick(t);
+    if (t.dataset.tab) return openDialog(t.dataset.tab);
+    if (t.dataset.undo !== undefined) return undoBulk();
+    if (t.dataset.ev !== undefined){ if (!cur) return; cur.ei = Number(t.dataset.ev); fillModal(); progress(); return; }
     if (!cur || !t.dataset.m) return;
     const n = cur.n;
     switch (t.dataset.m){
       case 'close': return closeModal();
       case 'prev': return step(-1);
       case 'next': return step(1);
-      case 'ok': decide(n, 'ok'); return afterDecision();
+      case 'ok': return approve(n, true);
       case 'bad': decide(n, 'bad'); return afterDecision();
       case 'edit': return showEdit();
       case 'save': { const f = readForm(); if (f){ decide(n, 'edit', f); afterDecision(); } return; }
+      case 'ocrtake': return takeOcrPrice();
       default: return;
     }
   });
   document.addEventListener('input', e => {
-    if (e.target.id === 'q'){ F.q = e.target.value.trim().toLowerCase(); applyFilter(); markTools(); }
+    if (e.target.id === 'q'){ F.q = e.target.value.trim().toLowerCase(); markTools(); return refreshAll(); }
+    if (e.target.id === 'kind'){ F.kind = e.target.value; markTools(); return refreshAll(); }
     if (e.target.dataset.m === 'cmt' && cur) noteComment(cur.n, e.target.value);
   });
-  /* на узком экране отбор и экспорт спрятаны за кнопкой «Меню», чтобы шапка не съедала экран */
-  const toolsEl = $('#tools'), toolsBtn = $('#bTools');
-  const closeTools = () => toolsEl.classList.remove('open');
-  const markTools = () => toolsBtn.classList.toggle('primary', F.mode !== 'all' || !!F.q);
-  toolsBtn.addEventListener('click', () => toolsEl.classList.toggle('open'));
   document.addEventListener('change', e => {
-    if (e.target.type === 'checkbox' && e.target.dataset.m === 'auto'){ autoNext = e.target.checked; }
+    if (e.target.type === 'checkbox' && e.target.dataset.m === 'auto') autoNext = e.target.checked;
   });
   document.addEventListener('keydown', e => {
-    if (cur && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test(e.target.tagName)){
+    if (cur && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !$('#dlg').open){
       const k = e.key.toLowerCase();
       if (k === 'escape') return closeModal();
       if (k === 'arrowright' || k === 'k'){ e.preventDefault(); return step(1); }
       if (k === 'arrowleft' || k === 'j'){ e.preventDefault(); return step(-1); }
-      if (k === 'y' || k === 'н'){ decide(cur.n, 'ok'); return afterDecision(); }
+      if (k === 'y' || k === 'н') return approve(cur.n, true);
       if (k === 'n' || k === 'т'){ decide(cur.n, 'bad'); return afterDecision(); }
       if (k === 'e' || k === 'у') showEdit();
     }
   });
-  $('#m').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
-  $('#m').addEventListener('click', e => { const fig = e.target.closest('figure'); if (fig && e.target.tagName === 'IMG') fig.classList.toggle('zoomed'); });
-  $('#bExport').addEventListener('click', () => { download('update-proposal.reviewed.json', JSON.stringify(reviewed().out, null, 1)); toast('Скачано: update-proposal.reviewed.json'); });
-  $('#bDecisions').addEventListener('click', () => { download('review-decisions.json', JSON.stringify(reviewed().report, null, 1)); toast('Скачано: review-decisions.json'); });
-  $('#bSummary').addEventListener('click', () => showDialog(summaryText(), 'Скопируйте текст и вставьте его в чат прогона'));
+  $('#m').addEventListener('click', e => {
+    if (e.target === e.currentTarget) return closeModal();
+    const fig = e.target.closest('figure');
+    if (fig && e.target.tagName === 'IMG') fig.classList.toggle('zoomed');
+  });
+  $('#bExport').addEventListener('click', exportProposal);
+  $('#bSummary').addEventListener('click', () => openDialog('summary'));
   $('#dlgClose').addEventListener('click', () => $('#dlg').close());
+  $('#dlgDownload').addEventListener('click', () => {
+    const r = reviewed();
+    download(dlgTab === 'proposal' ? 'update-proposal.reviewed.json' : 'review-decisions.json', JSON.stringify(dlgTab === 'proposal' ? r.out : r.report, null, 1));
+  });
   $('#dlgCopy').addEventListener('click', () => {
-    const text = $('#dlgText').value;
     const done = () => toast('Скопировано');
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => $('#dlgText').select());
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText($('#dlgText').value).then(done, () => $('#dlgText').select());
     else $('#dlgText').select();
   });
+  /* на узком экране отбор и экспорт спрятаны за кнопкой «Меню», чтобы шапка не съедала экран */
+  const toolsEl = $('#tools'), toolsBtn = $('#bTools');
+  const closeTools = () => toolsEl.classList.remove('open');
+  const markTools = () => toolsBtn.classList.toggle('primary', F.mode !== 'all' || !!F.q || !!F.kind);
+  toolsBtn.addEventListener('click', () => toolsEl.classList.toggle('open'));
 
+  /* ---- начало ---- */
   const sum = D.summary || {};
   $('#when').textContent = D.created ? 'Съёмка ' + D.created + ' · ' : '';
   $('#subline').textContent = `Новых ${sum.new || 0} · правок ${sum.update || 0} · цен ${sum.price || 0} · убрать ${sum.remove || 0} · требуют проверки ${sum.disputes || 0}`;
   const noteText = [D.coverage && D.coverage.note, D.note].filter(Boolean).join(' ');
   $('#noteText').textContent = noteText;
   $('#noteBox').hidden = !noteText;
+  const kinds = {};
+  D.items.forEach(it => it.issues.forEach(x => { kinds[x.kind] = (kinds[x.kind] || 0) + 1; }));
+  $('#kind').insertAdjacentHTML('beforeend', Object.keys(kinds).sort((a, b) => kinds[b] - kinds[a])
+    .map(k => `<option value="${esc(k)}">${esc(KIND[k] || k)} · ${kinds[k]}</option>`).join(''));
   build();
-  progress();
-  applyFilter();
+  refreshAll();
 })();
 </script>
 </body>

@@ -1,6 +1,9 @@
 # Секреты и приватные данные — в репозиторий не попадают
 scripts/catalog-password.txt
 scripts/catalog-data/
+# Выгрузка со страницы проверки глазами (реальный каталог; встроенный браузер кладёт её в корень)
+/update-proposal.reviewed.json
+/review-decisions.json
 # Автономные копии с plaintext-ценами
 *-offline.html
 download/
