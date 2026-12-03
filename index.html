@@ -27,9 +27,11 @@
     background:var(--bg); color:var(--text);
     font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-size:15px; line-height:1.45;
-    padding-bottom: calc(76px + var(--sab));
+    /* запас под нижнюю панель выбора — по её фактической высоте (её пишет renderBar в --barh) */
+    padding-bottom: calc(var(--barh, 0px) + 16px + var(--sab));
   }
   button{font:inherit; color:inherit; background:none; border:none; cursor:pointer; padding:0}
+  :focus-visible{outline:2px solid var(--gold); outline-offset:2px}
   input,select{font:inherit; font-size:16px; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:9px 11px; outline:none; min-width:0}
   input:focus,select:focus{border-color:var(--gold)}
   h1,h2,h3{margin:0; font-weight:700}
@@ -43,7 +45,10 @@
     padding: calc(10px + var(--sat)) 14px 10px;
     border-bottom:1px solid var(--line);
   }
-  .h-top{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  /* строка заголовка сворачивается при прокрутке (header.compact) — остаётся поиск и категории */
+  .h-top{max-height:60px; overflow:hidden; transition:max-height .2s ease, opacity .15s ease}
+  header.compact .h-top{max-height:0; opacity:0}
+  header.compact .search-row{margin-top:0}
   .brand{font-size:19px; letter-spacing:.3px; display:flex; align-items:baseline; gap:7px}
   .brand .accent{color:var(--gold)}
   .brand-sub{font-size:11px; color:var(--muted); letter-spacing:.6px; text-transform:uppercase}
@@ -52,12 +57,13 @@
     display:flex; align-items:center; justify-content:center; font-size:18px; flex:none;
   }
   .iconbtn:active{background:var(--card2)}
-  .search-row{display:flex; gap:8px; margin-top:10px}
+  .search-row{display:flex; align-items:center; gap:8px; margin-top:10px}
+  #btnMenu{align-self:center}
   .search-box{position:relative; flex:1; min-width:0}
   .search-box input{width:100%; border-radius:12px; padding-right:42px}
   .q-clear{position:absolute; right:1px; top:50%; transform:translateY(-50%); width:40px; height:40px; border-radius:11px; color:var(--muted); font-size:14px; display:flex; align-items:center; justify-content:center}
   .q-clear:active{background:var(--card2)}
-  #btnFilters{display:flex; align-items:center; gap:7px; padding:0 14px; border-radius:12px; background:var(--card); border:1px solid var(--line); font-size:14px; white-space:nowrap}
+  #btnFilters{display:flex; align-items:center; align-self:stretch; gap:7px; padding:0 14px; border-radius:12px; background:var(--card); border:1px solid var(--line); font-size:14px; white-space:nowrap}
   #btnFilters.on{border-color:var(--gold); color:var(--gold2)}
   .fcount{min-width:19px; height:19px; padding:0 6px; border-radius:999px; background:var(--gold); color:#1b1408; font-size:11.5px; font-weight:800; display:flex; align-items:center; justify-content:center}
   .chips{display:flex; gap:7px; overflow-x:auto; margin-top:10px; padding-bottom:2px; -webkit-overflow-scrolling:touch; scrollbar-width:none}
@@ -66,8 +72,9 @@
   .chips.overflow{-webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 28px), transparent)}
   .chip{
     flex:none; padding:7px 12px; border-radius:999px; background:var(--card); border:1px solid var(--line);
-    font-size:13px; color:var(--muted); white-space:nowrap;
+    font-size:13px; color:var(--muted); white-space:nowrap; transition:transform .12s;
   }
+  .chip:active{transform:scale(.96)}
   .chip .cn{display:inline-block; max-width:150px; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom}
   .chip.zero{opacity:.45}
   .chip.on{background:rgba(217,169,78,.14); border-color:var(--gold); color:var(--gold2)}
@@ -83,13 +90,32 @@
   .preset.on{border-color:var(--gold); color:var(--gold2); background:rgba(217,169,78,.12)}
   .fs-hint{font-size:12px; color:var(--muted); margin-top:8px; min-height:1.2em}
   .fs-note{font-size:12px; color:var(--muted); margin:14px 0 0}
+  /* бренды в листе фильтров: чипы как пресеты, длинный список листается внутри */
+  .fs-chips{display:flex; flex-wrap:wrap; gap:7px; max-height:148px; overflow-y:auto; padding:2px; margin-bottom:4px}
+  .preset .cnt, .vchip .cnt{color:var(--muted); font-weight:400; margin-left:3px}
+  .preset.on .cnt, .vchip.cur .cnt{color:var(--gold2)}
   /* своя кнопка ✕ в поиске — родную (Safari) прячем, чтобы не было двух */
   #q::-webkit-search-cancel-button, #q::-webkit-search-decoration{-webkit-appearance:none; appearance:none; display:none}
   .linklike{color:var(--gold2); font-size:13.5px}
   .sh-foot .linklike{align-self:center; margin-right:auto}
 
   /* ---------- сетка товаров ---------- */
-  main{padding:12px 14px 4px; max-width:1060px; margin:0 auto}
+  main{padding:12px 14px 4px; max-width:1400px; margin:0 auto}
+  /* ряд «Подобрать» по задаче покупки: на телефоне лента с затуханием справа, на широком экране — с подписью и переносом */
+  .pick{display:flex; gap:7px; overflow-x:auto; margin:0 0 10px; padding-bottom:2px; -webkit-overflow-scrolling:touch; scrollbar-width:none}
+  .pick::-webkit-scrollbar{display:none}
+  .pick.overflow{-webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 28px), transparent)}
+  .pick.wrap{flex-wrap:wrap; overflow:visible; margin-bottom:14px; -webkit-mask-image:none; mask-image:none}
+  .pick:empty{display:none}
+  .pchip{
+    display:inline-flex; align-items:center; gap:7px; flex:none; padding:8px 13px; border-radius:999px;
+    background:var(--card); border:1px solid var(--line); font-size:13.5px; font-weight:600; white-space:nowrap; transition:transform .12s;
+  }
+  .pchip b{font-size:12px; font-weight:700; color:var(--muted)}
+  .pchip.on{background:rgba(217,169,78,.16); border-color:var(--gold); color:var(--gold2)}
+  .pchip.on b{color:var(--gold2)}
+  .pchip.zero{opacity:.45}
+  .pchip svg{flex:none}
   .toolbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:2px 2px 8px}
   #resultCount{font-size:12.5px; color:var(--muted); white-space:nowrap; flex:none}
   .sortbox{display:flex; align-items:center; justify-content:flex-end; gap:7px; font-size:12.5px; color:var(--muted); flex:1; min-width:0}
@@ -105,58 +131,105 @@
   body.kb .mwrap{align-items:flex-start}
   #emptyState .empty-alt{display:flex; flex-wrap:wrap; gap:4px 18px; justify-content:center; font-size:13px; margin:4px 0 0}
   .grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(156px, 1fr)); gap:10px}
+  /* заголовок категории — полный ряд перед первой карточкой (только когда в списке видно несколько категорий) */
+  .sec{grid-column:1/-1; margin:12px 2px 2px; font-size:12.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#cdd4e1}
+  .sec:first-child{margin-top:0}
+  .sec b{font-weight:700; color:var(--muted); margin-left:4px}
   .card{
-    position:relative; background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
-    overflow:hidden; transition:transform .12s ease;
+    position:relative; display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    overflow:hidden; transition:border-color .15s, transform .15s, box-shadow .15s;
   }
   .card.sel{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold)}
-  .ph{position:relative; aspect-ratio:1/1.08; background:#f4f2ee; overflow:hidden}
-  .ph img{width:100%; height:100%; object-fit:cover; display:block}
+  /* фото целиком: миниатюры — кропы с фото витрин, пропорции от 1:6 до 6:1 */
+  .ph{position:relative; aspect-ratio:1/1.12; padding:5px; background:#f4f2ee; overflow:hidden; cursor:pointer}
+  .ph img{width:100%; height:100%; object-fit:contain; display:block}
   .ph .nophoto{
     position:absolute; inset:0; display:flex; flex-direction:column; gap:6px; align-items:center; justify-content:center;
     color:#9aa0ab; font-size:12px; background:repeating-linear-gradient(45deg,#f2efe9,#f2efe9 12px,#ece8e0 12px,#ece8e0 24px);
   }
-  .cat-badge{
-    position:absolute; left:8px; top:8px; padding:3px 8px; border-radius:999px;
-    background:rgba(13,19,33,.72); color:#f3e9d2; font-size:10.5px; letter-spacing:.2px;
-    backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  /* литраж — чип на фото; под ним ×N, когда в списке больше одной бутылки */
+  .vol{position:absolute; left:7px; top:7px; padding:3px 8px; border-radius:8px; background:rgba(13,19,33,.8); color:#fff; font-size:12.5px; font-weight:700; pointer-events:none}
+  .qbadge{
+    position:absolute; left:7px; top:40px; padding:2px 8px; border-radius:999px;
+    background:var(--gold); color:#1b1408; font-size:11.5px; font-weight:800; letter-spacing:.3px; pointer-events:none;
   }
-  .cbtns{position:absolute; right:7px; top:7px; display:flex; flex-direction:column; gap:6px}
   .cbtn{
-    width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+    position:absolute; right:7px; top:7px; width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center;
     background:rgba(13,19,33,.66); border:1px solid rgba(255,255,255,.25); color:#fff; font-size:15px;
     backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
   }
-  .cbtn.sel-on{background:var(--gold); border-color:var(--gold); color:#1b1408}
-  .info{padding:9px 10px 11px}
-  .nm{font-size:13.5px; font-weight:600; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.6em}
-  .meta{font-size:11.5px; color:var(--muted); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .pr{font-size:15px; font-weight:800; color:var(--gold2); margin-top:5px}
-  .pr .was{color:var(--muted); font-weight:500; font-size:11.5px; text-decoration:line-through; margin-right:5px}
+  .cbtn::after{content:''; position:absolute; inset:-4px)}   /* зона касания 42×42 */
+  /* иерархия карточки весом и размером: бренд (надзаголовок) → название → цена */
+  .info{flex:1; min-width:0; display:flex; flex-direction:column; padding:9px 10px 10px}
+  .cat{font-size:12px; color:var(--muted); margin-bottom:1px}
+  .brow{
+    align-self:flex-start; max-width:100%; padding:3px 0; margin:-3px 0;
+    font-size:11.5px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:#b9c2d4;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left;
+  }
+  .nm{font-size:14px; font-weight:600; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer}
+  /* «набор / подарочная упаковка» — тег, вынесенный из названия */
+  .tag{
+    align-self:flex-start; max-width:100%; margin-top:4px; padding:1px 7px; border-radius:7px;
+    border:1px solid var(--line); background:rgba(255,255,255,.05); color:#cdd4e1; font-size:12px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .meta{font-size:12px; color:var(--muted); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  /* цена прижата к низу карточки — по ряду сетки на одной линии */
+  .prrow{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto; padding-top:7px}
+  .pr{font-size:16px; font-weight:800; color:var(--gold2); font-variant-numeric:tabular-nums; white-space:nowrap}
+  .addbtn{
+    position:relative; flex:none; width:36px; height:36px; border-radius:11px; display:flex; align-items:center; justify-content:center;
+    border:1.5px solid var(--gold); background:rgba(217,169,78,.08); color:var(--gold2); transition:transform .12s, background .15s;
+  }
+  .addbtn::after{content:''; position:absolute; inset:-4px}     /* зона касания 44×44 */
+  .addbtn:active{transform:scale(.96)}
+  .card.sel .addbtn{background:var(--gold); border-color:var(--gold); color:#1b1408}
+  @media (hover:hover){
+    .card:hover{border-color:#3b4a6b; box-shadow:0 8px 24px rgba(0,0,0,.35); transform:translateY(-2px)}
+    .card.sel:hover{border-color:var(--gold)}
+    .brow:hover{color:var(--gold2)}
+    .addbtn:hover{background:rgba(217,169,78,.2)}
+    .card.sel .addbtn:hover{background:var(--gold2)}
+  }
 
   #emptyState{padding:44px 20px; text-align:center; color:var(--muted)}
   #emptyState .big{font-size:34px; margin-bottom:10px}
 
   /* ---------- нижняя панель ---------- */
+  /* одна строка: ✕ | Список · N позиций / Σ ▾ | 📄 | Telegram ↗; высота пишется в --barh (запас под неё) */
   #bottomBar{
     position:fixed; left:0; right:0; bottom:0; z-index:45;
     padding:10px 14px calc(10px + var(--sab));
     background:rgba(21,29,47,.92); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
     border-top:1px solid var(--line);
-    display:flex; align-items:center; gap:10px;
   }
-  .sel-info{display:flex; flex-direction:column; min-width:86px}
-  .sel-info b{font-size:15px}
-  .sel-info span{font-size:12.5px; color:var(--gold2)}
-  .sel-actions{display:flex; gap:8px; flex:1; justify-content:flex-end; flex-wrap:wrap}
+  .bar-in{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .barx{width:36px; height:36px; flex:none; border-radius:10px; color:var(--muted); font-size:15px; display:flex; align-items:center; justify-content:center}
+  .barx:active{background:var(--card2)}
+  /* кнопка списка растёт в остаток строки (basis 0 — иначе по содержимому она требует место, и действия переносятся);
+     шеврон ▾ виден только на широком экране — на телефоне его место занимает текст «Список · N позиций» */
+  .sel-open{
+    flex:1 1 0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); align-items:center; column-gap:0;
+    text-align:left; padding:4px; border-radius:10px;
+  }
+  .sel-open:active{background:var(--card2)}
+  .so-t{grid-column:1; grid-row:1; min-width:0; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .so-s{grid-column:1; grid-row:2; min-width:0; font-size:12.5px; color:var(--gold2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .so-c{grid-column:2; grid-row:1 / span 2; color:var(--muted); font-size:13px; display:none}
+  .sel-actions{display:flex; gap:6px; flex:none}
   .btn{
     padding:10px 14px; border-radius:12px; background:var(--card2); border:1px solid var(--line);
     font-size:14px; font-weight:600; display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
+    transition:transform .12s;
   }
-  .btn:active{filter:brightness(1.2)}
+  .btn:active{filter:brightness(1.2); transform:scale(.96)}
   .btn.primary{background:linear-gradient(180deg, var(--gold2), var(--gold)); color:#1b1408; border-color:transparent}
   .btn.danger{color:var(--danger); border-color:rgba(224,108,95,.4)}
   .btn.small{padding:7px 11px; font-size:13px; border-radius:10px}
+  /* на телефоне у «Без фото» остаётся только иконка документа: две стрелки ↗ рядом путают */
+  #btnListSel{width:40px; justify-content:center; gap:0; padding-left:0; padding-right:0}
+  #btnListSel .lbl, #btnListSel .arr{display:none}
 
   /* ---------- модальные окна ---------- */
   .mwrap{
@@ -192,11 +265,7 @@
   .mini:active{background:var(--card2)}
   .mini[disabled]{opacity:.35; pointer-events:none}
 
-  /* количество бутылок: строка списка, степпер, бейдж на карточке */
-  .qty-badge{
-    position:absolute; right:7px; top:81px; padding:2px 8px; border-radius:999px;
-    background:var(--gold); color:#1b1408; font-size:11.5px; font-weight:800; letter-spacing:.3px;
-  }
+  /* количество бутылок: строка списка, степпер (бейдж ×N на карточке — .qbadge выше) */
   .sel-row{align-items:flex-start}
   .sel-row .r-top{display:flex; align-items:center; gap:8px}
   .sel-row .r-top .r-nm{flex:1; min-width:0}
@@ -213,10 +282,25 @@
   /* детальная карточка */
   .d-photo{background:#f4f2ee; border-radius:12px; overflow:hidden; max-height:46vh; display:flex; align-items:center; justify-content:center}
   .d-photo img{max-width:100%; max-height:46vh; object-fit:contain}
+  .d-brand{
+    display:block; max-width:100%; margin-top:12px; font-size:11.5px; font-weight:700; letter-spacing:.07em; text-transform:uppercase;
+    color:#b9c2d4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left;
+  }
+  .d-brand:hover, .d-brand:active{color:var(--gold2)}
   .d-name{font-size:17px; font-weight:700; margin-top:12px}
+  .d-brand + .d-name{margin-top:4px}
+  .d-tag{display:inline-block; max-width:100%; margin-top:6px; padding:2px 9px; border-radius:8px; border:1px solid var(--line); background:rgba(255,255,255,.05); color:#cdd4e1; font-size:12.5px}
   .d-price{font-size:21px; font-weight:800; color:var(--gold2); margin-top:4px}
   .d-meta{color:var(--muted); font-size:13px; margin-top:6px}
+  /* «Другие объёмы»: тот же продукт в другой фасовке — чипы, текущий подсвечен */
+  .d-vars{margin-top:12px}
+  .vrow{display:flex; flex-wrap:wrap; gap:7px}
+  .vchip{padding:6px 11px; border-radius:999px; background:var(--card); border:1px solid var(--line); font-size:12.5px; color:var(--muted)}
+  .vchip.cur{border-color:var(--gold); color:var(--gold2); background:rgba(217,169,78,.12)}
+  #dBrandBtn{margin-top:10px}
+  /* три действия позиции — в одну строку на телефоне */
   .d-actions{display:flex; gap:8px; margin-top:14px; flex-wrap:wrap}
+  .d-actions .btn{padding:10px 12px; font-size:13.5px}
 
   /* форма редактирования */
   .frow{margin-bottom:12px}
@@ -278,14 +362,22 @@
   .menu-item .mi-ico{width:26px; text-align:center; font-size:17px}
   .menu-item .mi-sub{display:block; font-size:11.5px; color:var(--muted); font-weight:400; margin-top:2px}
 
-  /* тост */
+  /* тост и «наверх» стоят над нижней панелью (её высота — в --barh) */
   #toast{
-    position:fixed; left:50%; bottom:calc(96px + var(--sab)); transform:translateX(-50%) translateY(8px);
+    position:fixed; left:50%; bottom:calc(var(--barh, 0px) + 22px + var(--sab)); transform:translateX(-50%) translateY(8px);
     background:#2a3550; color:var(--text); border:1px solid var(--line); border-radius:12px;
     padding:10px 16px; font-size:13.5px; z-index:80; max-width:86vw; text-align:center;
     opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; box-shadow:0 8px 24px rgba(0,0,0,.4);
   }
   #toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  #toTop{
+    position:fixed; right:14px; bottom:calc(var(--barh, 0px) + 16px + var(--sab)); z-index:44;
+    width:44px; height:44px; border-radius:50%; background:var(--card2); border:1px solid var(--line); color:var(--text);
+    display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(0,0,0,.35);
+    opacity:0; pointer-events:none; transition:opacity .2s, transform .12s;
+  }
+  #toTop.show{opacity:1; pointer-events:auto}
+  #toTop:active{transform:scale(.94)}
 
   /* подсказка про установку */
   #installHint{
@@ -301,24 +393,50 @@
   @media (min-width:700px){
     .mwrap{align-items:center}
     .sheet{border-radius:18px; border-bottom:1px solid var(--line); max-height:86vh}
-    .grid{grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:12px}
-    body{padding-bottom:86px}
+    main{padding:12px 16px 4px}
+    .grid{grid-template-columns:repeat(auto-fill, minmax(176px, 1fr)); gap:12px}
+    /* шапка в одну строку: название · поиск до 560px · Фильтры · ☰, ниже чипы категорий без обрезки;
+       поля шапки совпадают с полями контента (до 1400px) */
+    header{
+      display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-areas:"top search" "chips chips";
+      column-gap:24px; row-gap:10px; align-items:center;
+      padding-left:max(16px, calc((100% - 1400px) / 2 + 16px)); padding-right:max(16px, calc((100% - 1400px) / 2 + 16px));
+    }
+    .h-top{grid-area:top; max-height:none; overflow:visible}
+    header.compact .h-top{max-height:none; opacity:1}
+    .search-row, header.compact .search-row{grid-area:search; margin-top:0}
+    .search-box{order:0; flex:0 1 560px; margin-left:auto}
+    #btnFilters{order:1}
+    #btnMenu{order:2}
+    .chips{grid-area:chips; flex-wrap:wrap; overflow:visible; margin-top:0}
+    .chips .cn{max-width:none}
+    .chips.overflow{-webkit-mask-image:none; mask-image:none}
+    #pickRow{flex-wrap:wrap; overflow:visible; margin:0 2px 10px; -webkit-mask-image:none; mask-image:none}
+    #pickRow::before{content:'Подобрать'; flex:none; font-size:12.5px; color:var(--muted)}
+    /* панель выбора — по ширине контента */
+    #bottomBar{padding-left:max(16px, calc((100% - 1400px) / 2 + 16px)); padding-right:max(16px, calc((100% - 1400px) / 2 + 16px))}
+    .bar-in{max-width:1400px; margin:0 auto}
+    .sel-open{flex:0 1 auto; min-width:200px; grid-template-columns:minmax(0,1fr) auto; column-gap:8px}
+    .so-c{display:block}
+    .sel-actions{margin-left:auto}
+    #btnListSel{width:auto; gap:7px; padding-left:11px; padding-right:11px}
+    #btnListSel .lbl, #btnListSel .arr{display:inline}
   }
 </style>
 </head>
 <body>
 
-<header>
+<header id="hdr">
   <div class="h-top">
     <div>
       <div class="brand">Каталог <span class="accent">товаров</span></div>
       <div class="brand-sub" id="subTitle">витрина · цены в €</div>
     </div>
-    <button class="iconbtn" id="btnMenu" aria-label="Меню">☰</button>
   </div>
   <div class="search-row">
+    <button class="iconbtn" id="btnMenu" aria-label="Меню" aria-haspopup="dialog">☰</button>
     <div class="search-box">
-      <input id="q" type="search" placeholder="Название, страна или артикул…" autocomplete="off" enterkeyhint="search" aria-label="Поиск по каталогу">
+      <input id="q" type="search" placeholder="Название, бренд, объём или артикул…" autocomplete="off" enterkeyhint="search" aria-label="Поиск по каталогу">
       <button class="q-clear hidden" id="qClear" aria-label="Очистить поиск">✕</button>
     </div>
     <button id="btnFilters" aria-haspopup="dialog" aria-expanded="false" aria-controls="filterSheet">Фильтры<b class="fcount hidden" id="filterCount">0</b></button>
@@ -332,11 +450,13 @@
 </div>
 
 <main>
+  <div class="pick" id="pickRow" role="group" aria-label="Подобрать по задаче"></div>
   <div class="toolbar">
     <div id="resultCount" aria-live="polite"></div>
     <label class="sortbox" title="Сортировка"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M5 13l-2.5-2.5M5 13l2.5-2.5M11 13V3M11 3L8.5 5.5M11 3l2.5 2.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <select id="sortSel" aria-label="Сортировка">
-        <option value="cat-price">по категории, затем цена ↑</option>
+        <option value="cat-brand">по категориям и брендам</option>
+        <option value="brand">по бренду А → Я</option>
         <option value="price-asc">цена: сначала дешевле</option>
         <option value="price-desc">цена: сначала дороже</option>
         <option value="name-asc">название А → Я</option>
@@ -362,6 +482,8 @@
       <button class="xbtn" data-close="filterSheet" aria-label="Закрыть">✕</button>
     </div>
     <div class="sh-body">
+      <div class="fs-label">Подобрать по задаче</div>
+      <div class="pick wrap" id="pickRowSheet" role="group" aria-label="Подобрать по задаче"></div>
       <div class="fs-label">Цена, €</div>
       <div class="presetRow" id="presetRow">
         <button class="preset" data-min="" data-max="">любая</button>
@@ -379,6 +501,12 @@
         </div>
       </div>
       <div class="fs-hint" id="priceHint"></div>
+      <div class="fs-label" id="abvLabel">Крепость</div>
+      <div class="fs-chips" id="abvRow" role="group" aria-labelledby="abvLabel"></div>
+      <div class="fs-hint" id="abvHint"></div>
+      <div class="fs-label" id="brandLabel">Бренд</div>
+      <div class="fs-chips" id="brandRow" role="group" aria-labelledby="brandLabel"></div>
+      <div class="fs-hint" id="brandHint"></div>
       <p class="fs-note">Категории выбираются чипами над списком. Поиск и сортировка в фильтры не входят и не сбрасываются.</p>
     </div>
     <div class="sh-foot">
@@ -390,15 +518,17 @@
 
 <!-- нижняя панель выбора -->
 <div id="bottomBar" class="hidden">
-  <div class="sel-info">
-    <b id="selCount">0</b>
-    <span id="selSum">0 €</span>
-  </div>
-  <div class="sel-actions">
-    <button class="btn small" id="btnDrawer">Список ▾</button>
-    <button class="btn small" id="btnListSel">Без фото ↗</button>
-    <button class="btn small primary" id="btnShareSel">Telegram ↗</button>
-    <button class="mini" id="btnClearSel" aria-label="Очистить выбор">✕</button>
+  <div class="bar-in">
+    <button class="barx" id="btnClearSel" aria-label="Очистить выбор" title="Очистить выбор">✕</button>
+    <button class="sel-open" id="btnDrawer" aria-haspopup="dialog" aria-label="Открыть список выбранных">
+      <span class="so-t"><span id="selCount">Список · 0 позиций</span></span>
+      <span class="so-s" id="selSum">Σ 0 €</span>
+      <span class="so-c" aria-hidden="true">▾</span>
+    </button>
+    <div class="sel-actions">
+      <button class="btn small" id="btnListSel" title="Отправить списком без фото" aria-label="Отправить списком без фото"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h7l3 3v11H5z"/><path d="M12 3v3h3M7.5 9.5h5M7.5 12.5h5"/></svg><span class="lbl">Без фото</span> <span class="arr" aria-hidden="true">↗</span></button>
+      <button class="btn small primary" id="btnShareSel">Telegram ↗</button>
+    </div>
   </div>
 </div>
 
@@ -427,10 +557,14 @@
     </div>
     <div class="sh-body">
       <div class="d-photo"><img id="dImg" alt=""></div>
+      <button class="d-brand hidden" id="dBrand" title="Все товары бренда"></button>
       <div class="d-name" id="dName"></div>
+      <div class="d-tag hidden" id="dTag"></div>
       <div class="d-price" id="dPrice"></div>
       <div class="d-meta" id="dMeta"></div>
       <div class="d-seen" id="dSeen"></div>
+      <div class="d-vars hidden" id="dVariants"></div>
+      <button class="btn small hidden" id="dBrandBtn"></button>
       <div class="d-actions">
         <button class="btn" id="btnDSel">Выбрать</button>
         <button class="btn primary" id="btnDShare">Поделиться ↗</button>
@@ -468,6 +602,11 @@
       <div class="frow">
         <label>Страна</label>
         <input id="fCountry" type="text" placeholder="например Франция">
+      </div>
+      <div class="frow">
+        <label for="fBrand">Бренд (необязательно)</label>
+        <input id="fBrand" type="text" placeholder="например Jack Daniel's">
+        <div class="hint">По умолчанию — первое слово названия. Заполняйте, если бренд из нескольких слов.</div>
       </div>
       <div class="frow">
         <label>Артикул (необязательно)</label>
@@ -564,9 +703,18 @@
     </div>
     <div class="sh-body help">
       <h4>Отправка в Telegram</h4>
-      <p>Отметьте позиции галочкой, внизу нажмите <b>«Telegram ↗»</b> — откроется системное меню iPhone, выберите чат (себе в «Избранное» или другу). Уедут фото + названия + цены. Кнопка <b>«Без фото ↗»</b> отправляет чистый список с суммой тем же системным меню (если отправка недоступна — копирует в буфер обмена).</p>
-      <p>Нужно несколько бутылок одного товара — откройте <b>«Список ▾»</b> и нажмите <b>+</b> у позиции (или поставьте количество в карточке позиции после «Выбрать»). На карточке появится ×N, сумма и сообщение в Telegram пересчитаются.</p>
-      <p>В «Списке ▾» можно менять порядок позиций стрелками — в каком порядке покажете, в таком и уйдёт сообщение.</p>
+      <p>Отметьте позиции кнопкой <b>«+»</b> на карточке — внизу появится панель списка. Нажмите <b>«Telegram ↗»</b> — откроется системное меню iPhone, выберите чат (себе в «Избранное» или другу). Уедут фото + названия + цены. Кнопка <b>с иконкой документа</b> рядом отправляет чистый список с суммой тем же системным меню (если отправка недоступна — копирует в буфер обмена).</p>
+      <p>Кнопка <b>«Список · N позиций»</b> в панели открывает выбранные: там можно менять порядок стрелками — в каком порядке покажете, в таком и уйдёт сообщение. <b>✕</b> слева от неё очищает выбор.</p>
+      <p>Нужно несколько бутылок одного товара — в «Списке» нажмите <b>+</b> у позиции (или поставьте количество в карточке позиции после «Выбрать»). На карточке появится ×N, сумма и сообщение в Telegram пересчитаются.</p>
+      <h4>Подобрать по задаче</h4>
+      <p>Над списком — ряд <b>«Подобрать»</b>: Крепкие · Сладкие · Праздник · Подарок · Премиум · До 15 €. Число в чипе — сколько позиций останется. Подборы сочетаются: «Подарок» + «Крепкие» — крепкий алкоголь в подарочной упаковке или из премиума. Снимается крестиком в ряду применённых фильтров (под сортировкой) или там же, в «Фильтрах».</p>
+      <h4>Бренд и объёмы</h4>
+      <p>На карточке бренд вынесен в надзаголовок: <b>JACK DANIEL'S</b> / Tennessee Whiskey. Нажмите надзаголовок — останутся только товары этого бренда; повторное нажатие или чип «Бренд: … ✕» под списком снимает фильтр. То же — в листе «Фильтры», раздел «Бренд». В карточке позиции есть кнопка <b>«Все товары бренда»</b>.</p>
+      <p>Сортировка <b>«по категориям и брендам»</b> (по умолчанию) ставит товары бренда подряд внутри категории, <b>«по бренду А → Я»</b> — все товары бренда вместе, даже из разных категорий (на карточке тогда видна категория).</p>
+      <p>Один напиток в разных объёмах — отдельные карточки с ценой каждая; объём и крепость — чип на фото («1 л · 40%»). В карточке позиции <b>«Другие объёмы»</b> переключают между 0,5 / 1 / 1,75 л и набором.</p>
+      <h4>Поиск и фильтры</h4>
+      <p>Поиск — по словам в любом порядке: «rose martini» найдёт Martini Rosé, «jack daniels» — Jack Daniel's, «0.5» — все объёмы 0,5 л, «37,5» — всё крепостью 37,5 %. Он смотрит в название, бренд, объём, крепость, страну, категорию и артикул.</p>
+      <p>Категории — чипы под поиском, цена, крепость, подборы и бренд — в листе <b>«Фильтры»</b>. На кнопке — число активных фильтров, под сортировкой — ряд применённых, каждый снимается крестиком; в пустом результате — адресные выходы («Убрать подборы», «Показать все бренды», «Без ограничения по цене», «Без ограничения по крепости»).</p>
       <h4>Обновление каталога</h4>
       <p><b>Через ассистента:</b> ☰ → «Снимок для ассистента» — сохраните файл и приложите его в чате вместе с фото витрин. Получите update-proposal.json. Затем здесь: ☰ → «Импорт предложения» (файлом или «Вставить из буфера», если JSON скопирован из чата). Приложение покажет изменения по группам: новые, восстановленные, цены, правки, «проверено без изменений» и позиции, которых нет на витрине.</p>
       <p>Пометка <b>«⚠ проверьте»</b> или <b>«✖ нечитаемо»</b> — ассистент не уверен: под строкой раскрыто пояснение и фрагмент фото с выделенным местом. Такие позиции по умолчанию не отмечены. Кнопки «Все», «Надёжные», «Снять всё» и галочка в заголовке группы отмечают сразу несколько. Каждое изменение можно поправить («правка») или отклонить (снять галочку), затем «Применить».</p>
@@ -611,6 +759,7 @@
 </div>
 
 <div id="imgZoom" class="hidden" aria-label="Пояснение увеличено — нажмите, чтобы закрыть"><img alt=""></div>
+<button id="toTop" aria-label="Наверх"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5-5 5 5"/></svg></button>
 <div id="toast"></div>
 
 <!-- пароль-гейт: виден, пока catalog.enc не расшифрован -->
@@ -652,6 +801,166 @@ function openModal(id){ $('#'+id).classList.add('open'); if (id === 'filterSheet
 function closeModal(id){ $('#'+id).classList.remove('open'); if (id === 'filterSheet') $('#btnFilters').setAttribute('aria-expanded', 'false'); }
 function confirmAction(msg, fn){ if (window.confirm(msg)) fn(); }
 
+/* ================= подборы по задаче, бренд, объёмы, поиск ================= */
+/* ---------- «Подобрать» по задаче: составы и пороги — здесь, чтобы подкрутить ---------- */
+const PREMIUM_MIN = { vodka: 33, gin: 27, tequila: 55, rum: 43, liqueurs: 22, sparkling: 38, cognac: 70, whiskey: 70 };
+const STRONG_CATS  = ['vodka', 'whiskey', 'cognac', 'rum', 'gin', 'tequila'];
+const NOT_SWEET    = /jäger|fernet|campari|aperol|becherovka|absente|schwartzhog|riga black|tatratea/i; // горькие и травяные ликёры
+const SWEET_WINE   = /bianco|rosso|rosato|\bporto?\b/i;                                                     // сладкие вермуты и портвейн; игристое только по /asti/ — «Rosato» есть и у сухого Brut
+const GIFT_RE      = /\(([^)]*(?:набор|подарочн|коробк|упаковк|стакан|бокал)[^)]*)\)/i;                   // пометка о наборе/упаковке в названии
+const isPremium = p => PREMIUM_MIN[p.category] != null && p.price >= PREMIUM_MIN[p.category];
+const isGift    = p => GIFT_RE.test(String(p.name || ''));
+function liters(v){ const m = String(v || '').replace(',', '.').match(/\d+(?:\.\d+)?(?=\s*л)/gi); return m ? m.reduce((s, x) => s + parseFloat(x), 0) : null; }
+const isPack    = p => /[×+]/.test(String(p.volume || '')) || (liters(p.volume) || 0) >= 1.5;
+/* крепость (% об.): abvOf — числом или null, abvText — «40%» / «37,5%» */
+const abvOf = v => { const n = Number(v); return (v != null && v !== '' && isFinite(n) && n > 0) ? n : null; };
+const abvText = v => { const n = abvOf(v); return n == null ? '' : String(n).replace('.', ',') + '%'; };
+/* диапазоны крепости в фильтре: границы не пересекаются, позиции без крепости не попадают ни в один */
+const ABV_RANGES = [
+  { id: 'light',    label: 'до 20%',     test: a => a <= 20 },
+  { id: 'middle',   label: '20–37%',     test: a => a > 20 && a < 37.5 },
+  { id: 'standard', label: '37,5–40%',   test: a => a >= 37.5 && a <= 40 },
+  { id: 'strong',   label: 'свыше 40%',  test: a => a > 40 },
+];
+const abvRange = id => ABV_RANGES.find(r => r.id === id);
+const SCENARIOS = [
+  { id: 'strong',  icon: 'glass',   label: 'Крепкие',  hint: 'Водка, виски, коньяк, ром, джин, текила',              test: p => STRONG_CATS.includes(p.category) },
+  { id: 'sweet',   icon: 'heart',   label: 'Сладкие',  hint: 'Ликёры без горьких и травяных, сладкое игристое и вермуты', test: p => (p.category === 'liqueurs' && !NOT_SWEET.test(p.name)) || (p.category === 'wine' && SWEET_WINE.test(p.name)) || (p.category === 'sparkling' && /asti/i.test(p.name)) },
+  { id: 'party',   icon: 'flute',   label: 'Праздник', hint: 'Игристое и вино, наборы и большие форматы, основы для коктейлей', test: p => ['sparkling', 'wine'].includes(p.category) || isPack(p) || /mojito|aperol|campari/i.test(p.name) },
+  { id: 'gift',    icon: 'gift',    label: 'Подарок',  hint: 'Наборы и подарочная упаковка, премиум',                  test: p => isGift(p) || isPremium(p) },
+  { id: 'premium', icon: 'diamond', label: 'Премиум',  hint: 'Цена не ниже порога своей категории',                    test: isPremium },
+  { id: 'budget',  icon: 'tag',     label: 'До 15 €',  hint: 'Недорогие позиции',                                      test: p => p.price <= 15 },
+];
+const scenById = id => SCENARIOS.find(s => s.id === id);
+/* варианты сортировки (<select id="sortSel">); неизвестное значение читается как cat-brand */
+const SORTS = ['cat-brand', 'brand', 'price-asc', 'price-desc', 'name-asc', 'name-desc'];
+/* иконки подборов — SVG: глифы и эмодзи есть не во всех браузерах */
+const SCEN_SVG = {
+  glass:   '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 3.5h11l-1.2 8.2a3.6 3.6 0 0 1-3.6 3.1H9.3a3.6 3.6 0 0 1-3.6-3.1z"/><path d="M5.6 8.5h8.8"/></svg>',
+  heart:   '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16.5s-6.2-3.8-6.2-8.3A3.6 3.6 0 0 1 10 6a3.6 3.6 0 0 1 6.2 2.2c0 4.5-6.2 8.3-6.2 8.3z"/></svg>',
+  flute:   '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h6l-.8 6.2a2.2 2.2 0 0 1-4.4 0z"/><path d="M10 11.5V16M7 17h6"/></svg>',
+  gift:    '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h12V17H4z"/><path d="M4 12h12M10 8.5V17"/><path d="M10 8.5C7.5 8.5 6 7.6 6 6.3c0-1.1.9-1.8 1.8-1.8 1.5 0 2.2 2.4 2.2 4z"/><path d="M10 8.5c2.5 0 4-.9 4-2.2 0-1.1-.9-1.8-1.8-1.8-1.5 0-2.2 2.4-2.2 4z"/></svg>',
+  diamond: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4h9l3 4.5L10 17 2.5 8.5z"/><path d="M2.5 8.5h15M7 4l3 4.5L13 4M10 17 7 8.5M10 17l3-8.5"/></svg>',
+  tag:     '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5v-7h7L17 10l-6.5 6.5z"/><circle cx="7" cy="7" r="1.3"/></svg>',
+};
+
+/* ---------- бренд из названия ---------- */
+/* бренды из нескольких слов: проверяются по началу названия, берётся самое длинное совпадение */
+const BRAND_MULTI = ["Moët & Chandon","Louis Roederer","J.P. Chenet","Villa Sandi","Carlos I","Rémy Martin","Three Sixty","Vana Tallinn",
+  "Cream Heroes","Southern Comfort","Grand Marnier","Jack Daniel's","Gentleman Jack","King Robert II","Kentucky Highway","Royal Park",
+  "Royal Salute","Whitley Neill","The Botanist","The Famous Grouse","The Singleton","Jose Cuervo","José Cuervo",
+  "Olmeca Altos","Código 1530","Dead Man's Fingers","Captain Morgan","Havana Club","Navy Island","Ron Abuelo","Flor de Caña",
+  "Label 5","Major Gunn's","Tullamore D.E.W.","Whyte & Mackay","Canadian Club","Evan Williams","Cutty Sark","Proper No. Twelve","St. Kilian",
+  "Wild Turkey","Crown Royal","Maker's Mark","Highland Park","Woodford Reserve","Chivas Regal","Caol Ila","London Hill","Riga Black",
+  "Grey Goose","Johnnie Walker","Jim Beam","Glen Grant","Veuve Clicquot","Jacob's Creek"];
+const BRAND_FIRST   = { hlibny: 'Khlibny Dar' };                             // вариант написания первого слова
+const BRAND_ONE     = ['Mozart', 'Pommery', 'Ukiyo', 'Beluga', 'Smirnoff', 'Metaxa'];   // только первое слово: общее начало у них захватывает линейку
+const GENERIC_FIRST = /^(vodka|whiskey|whisky|gin|rum|liqueur|cognac|brandy|tequila)\s+/i; // родовое слово впереди: «Vodka Divine»
+const tidyName = s => String(s || '').replace(/\s+/g, ' ').trim();
+/* ключ для сравнения названий: нижний регистр, латинские диакритики сняты (Moët → moet, Rosé → rose) */
+const nameKey = s => String(s || '').toLowerCase()
+  .replace(/\p{Script=Latin}+/gu, m => m.normalize('NFD').replace(/\p{M}+/gu, ''));
+/* кэши по id: сбрасываются в invalidate() вместе с каталогом */
+let _brandCache = new Map(), _partsCache = new Map(), _searchCache = new Map(), _firstWordGroups = null;
+
+/* общее начало названий у позиций с одним первым словом (включая удалённые): десять «Jack Daniel's …» → бренд из двух слов */
+function firstWordGroups(){
+  if (_firstWordGroups) return _firstWordGroups;
+  const g = new Map();
+  allProducts().forEach(p => {
+    if (p.brand) return;
+    const w = nameKey(tidyName(String(p.name || '').replace(GIFT_RE, '')).replace(GENERIC_FIRST, '')).split(' ').filter(Boolean);
+    if (!w.length) return;
+    const cur = g.get(w[0]);
+    if (!cur){ g.set(w[0], {n: 1, pref: w}); return; }
+    let i = 0;
+    while (i < cur.pref.length && i < w.length && cur.pref[i] === w[i]) i++;
+    cur.n++; cur.pref = cur.pref.slice(0, i);
+  });
+  _firstWordGroups = g;
+  return g;
+}
+/* бренд по названию (без подарочной пометки): словарь → родовое слово впереди отбрасывается →
+   явное написание первого слова → общее начало группы («Jack Daniel's», но «Torres», а не «Torres 10») → первое слово */
+function brandFromName(name){
+  const full = tidyName(name);
+  if (!full) return '';
+  const k = nameKey(full);
+  let best = '';
+  for (const b of BRAND_MULTI){
+    const bk = nameKey(b);
+    if ((k === bk || k.startsWith(bk + ' ')) && b.length > best.length) best = b;
+  }
+  if (best) return best;
+  if (GENERIC_FIRST.test(full)) return brandFromName(full.replace(GENERIC_FIRST, ''));
+  const words = full.split(' '), first = k.split(' ')[0];
+  if (BRAND_FIRST[first]) return BRAND_FIRST[first];
+  let n = 1;
+  if (!BRAND_ONE.some(b => nameKey(b) === first)){
+    const gr = firstWordGroups().get(first);
+    if (gr && gr.n >= 2 && gr.pref.length >= 2){
+      n = gr.pref.length;
+      if (/^\d/.test(gr.pref[n - 1])) n--;            // «Torres 10 Gran Reserva» / «Torres 10 Double Barrel» → Torres
+    }
+  }
+  if (first === 'the') n = 2;                          // «The …» вне словаря — два слова
+  return words.slice(0, Math.min(n, words.length)).join(' ');
+}
+/* бренд позиции: явное поле brand, иначе из названия */
+function brandOf(p){
+  if (!p) return '';
+  if (!_brandCache.has(p.id)) _brandCache.set(p.id, p.brand ? tidyName(p.brand) : brandFromName(String(p.name || '').replace(GIFT_RE, '')));
+  return _brandCache.get(p.id);
+}
+/* разбор названия: note — пометка о наборе в скобках, full — название без неё, line — full без префикса бренда;
+   solo — бренд в начале не найден (Vodka Divine) или линия пуста (Jameson, SKYY): надзаголовка нет, в строке названия full */
+function nameParts(p){
+  if (p && _partsCache.has(p.id)) return _partsCache.get(p.id);
+  const name = String((p && p.name) || ''), noteM = name.match(GIFT_RE);
+  const full = tidyName(name.replace(GIFT_RE, '')), brand = p ? brandOf(p) : '';
+  const fw = full.split(' '), bw = brand.split(' ');
+  /* бренд в начале: совпадает целиком (без регистра и диакритик) или через словарное написание первого слова (Hlibny → Khlibny Dar) */
+  const inStart = !!brand && fw.length >= bw.length && (
+    nameKey(fw.slice(0, bw.length).join(' ')) === nameKey(brand) || nameKey(BRAND_FIRST[nameKey(fw[0])] || '') === nameKey(brand));
+  const line = inStart ? fw.slice(bw.length).join(' ') : full;
+  const res = {brand, full, line, note: noteM ? tidyName(noteM[1]) : '', solo: !line || line === full};
+  if (p) _partsCache.set(p.id, res);
+  return res;
+}
+/* ключ порядка объёмов: одиночные по литражу → наборы и большие форматы → без объёма */
+function volKey(p){
+  const v = String(p.volume || '').trim(), l = liters(v);
+  return !v ? [2, 0, ''] : [isPack(p) ? 1 : 0, l || 0, v];
+}
+const cmpVol = (a, b) => { const x = volKey(a), y = volKey(b); return (x[0] - y[0]) || (x[1] - y[1]) || x[2].localeCompare(y[2], 'ru'); };
+/* тот же продукт в другой фасовке — для «Других объёмов» */
+const lineKey = p => { const np = nameParts(p); return np.brand.toLowerCase() + '|' + np.line.toLowerCase(); };
+
+/* ---------- поиск: слова в любом порядке, каждое — начало слова в «название + страна + категория + артикул + объём + крепость + бренд».
+     Своя нормализация (общий norm() не трогаем — на нём сопоставление позиций в предложениях):
+     апострофы убираются, а не превращаются в пробел («jack daniels» → Jack Daniel's), латинские диакритики
+     снимаются («rose» → Martini Rosé), десятичный разделитель сохраняется («0.5» → 0,5 л) ---------- */
+const normS = s => String(s || '')
+  .normalize('NFC').toLowerCase()
+  .replace(/\p{Script=Latin}+/gu, m => m.normalize('NFD').replace(/\p{M}+/gu, ''))
+  .replace(/[’'`]/g, '')
+  .replace(/(\d)[.,](?=\d)/g, '$1\u0001$2')
+  .replace(/ё/g, 'е')
+  .replace(/[^\p{L}\p{N}\u0001]+/gu, ' ')
+  .replace(/\u0001/g, '.')
+  .trim();
+const queryWords = () => filters.q ? normS(filters.q).split(' ').filter(Boolean) : [];
+function searchTokens(p){
+  if (!_searchCache.has(p.id)){
+    const hay = normS([p.name, p.country, catName(p.category), p.code, p.volume, abvText(p.abv), brandOf(p)].filter(Boolean).join(' '));
+    _searchCache.set(p.id, hay ? hay.split(' ') : []);
+  }
+  return _searchCache.get(p.id);
+}
+function matchesSearch(p, qw){
+  return !qw.length || qw.every(w => searchTokens(p).some(t => t.startsWith(w)));
+}
+
 /* ================= состояние ================= */
 const LS_OVERLAY='gcp_overlay_v1', LS_SEL='gcp_sel_v1', LS_QTY='gcp_qty_v1', LS_FILT='gcp_filters_v1', LS_HINT='gcp_hint_v1';
 const QTY_MAX = 99;       // бутылок одного товара в списке
@@ -674,18 +983,33 @@ function qtyFromStorage(){
   Object.keys(q || {}).forEach(id => { const n = Math.floor(Number(q[id])); if (selection.includes(id) && n >= 2 && n <= QTY_MAX) out[id] = n; });
   return out;
 }
-let filters   = LS.get(LS_FILT, {q:'', cats:[], pmin:null, pmax:null, sort:'cat-price'});
+let filters   = normFilters(LS.get(LS_FILT, null));
+/* фильтры из хранилища: в старых записях нет abv, brand и scen, неизвестные подборы и диапазоны отбрасываем,
+   прежняя сортировка cat-price читается как cat-brand */
+function normFilters(f){
+  f = (f && typeof f === 'object') ? f : {};
+  return {
+    q: typeof f.q === 'string' ? f.q : '',
+    cats: Array.isArray(f.cats) ? f.cats : [],
+    pmin: f.pmin ?? null, pmax: f.pmax ?? null, pmaxx: !!f.pmaxx,
+    sort: f.sort === 'cat-price' ? 'cat-brand' : (SORTS.includes(f.sort) ? f.sort : 'cat-brand'),
+    brand: (typeof f.brand === 'string' && f.brand) ? f.brand : null,
+    abv: abvRange(f.abv) ? f.abv : null,
+    scen: Array.isArray(f.scen) ? f.scen.filter(id => scenById(id)) : [],
+  };
+}
 let proposal = null;      // загруженное предложение обновления
 let detailId = null;      // открытая в модалке позиция
 let editCtx  = null;      // контекст формы редактирования
 let editImgData = undefined; // undefined — фото не трогали; null/строка dataURI — новое значение
 let _cat = null, _all = null;
+let showCatBadge = false; // строка категории на карточке — когда в списке видно несколько категорий и нет заголовков
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const isISODate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 const fmtDate = iso => isISODate(iso) ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : String(iso || '');
 
-function invalidate(){ _cat = null; _all = null; }
+function invalidate(){ _cat = null; _all = null; _brandCache.clear(); _partsCache.clear(); _searchCache.clear(); _firstWordGroups = null; }
 /* все позиции: база + добавленные на устройстве + правки поверх (включая помеченные удалёнными) */
 function allProducts(){
   if (_all) return _all;
@@ -713,9 +1037,19 @@ function saveFilters(){ LS.set(LS_FILT, filters); }
 function localEditsCount(){ return overlay.added.length + Object.keys(overlay.edited).length; }
 
 /* ================= фильтрация и сортировка ================= */
-/* поиск — по названию, стране, названию категории и артикулу */
-function matchesSearch(p, nq){
-  return !nq || norm(p.name + ' ' + (p.country||'') + ' ' + catName(p.category) + ' ' + (p.code||'')).includes(nq);
+const effSort = () => SORTS.includes(filters.sort) ? filters.sort : 'cat-brand';
+/* фильтры по частям: skip — фильтр, который не учитываем (так считаются чипы — что будет, если его включить) */
+function passesBase(p, qw, skip){
+  if (!matchesSearch(p, qw) || !matchesPrice(p)) return false;
+  if (filters.scen.some(id => id !== skip && !scenById(id).test(p))) return false;
+  if (filters.brand && skip !== 'brand' && brandOf(p) !== filters.brand) return false;
+  if (filters.abv && skip !== 'abv' && !matchesAbv(p)) return false;
+  return skip === 'cats' || !filters.cats.length || filters.cats.includes(p.category);
+}
+/* крепость позиции в выбранном диапазоне; без крепости — ни в один диапазон */
+function matchesAbv(p){
+  const a = abvOf(p.abv), r = abvRange(filters.abv);
+  return a != null && !!r && r.test(a);
 }
 /* цена: если «от» больше «до» — читаем диапазон в разумном порядке, пользователь видит подсказку;
    верхняя граница пресета не включается («до 25» и «25–50» не пересекаются), введённая вручную — включается */
@@ -728,22 +1062,29 @@ function matchesPrice(p){
   return true;
 }
 function filteredProducts(){
-  const f = filters, nq = f.q ? norm(f.q) : '';
-  let arr = catalog().filter(p => matchesSearch(p, nq) && matchesPrice(p));
-  if (f.cats.length) arr = arr.filter(p => f.cats.includes(p.category));
+  const qw = queryWords();
+  const arr = catalog().filter(p => passesBase(p, qw));
   const order = base.categories.map(c => c.id);
+  const ci = p => order.indexOf(p.category);
+  const cmpBrand = (a, b) => brandOf(a).localeCompare(brandOf(b), 'ru');
+  const cmpLine  = (a, b) => nameParts(a).line.localeCompare(nameParts(b).line, 'ru');
+  const cmpNote  = (a, b) => nameParts(a).note.localeCompare(nameParts(b).note, 'ru');
+  const byIdKey  = (a, b) => String(a.id).localeCompare(String(b.id), 'ru');   // в конец всегда id — порядок детерминирован
+  const cmpTail  = (a, b) => cmpVol(a, b) || (a.price - b.price) || byIdKey(a, b);
+  const cmpFull  = (a, b) => nameParts(a).full.localeCompare(nameParts(b).full, 'ru');
   const cmps = {
-    'cat-price' : (a,b) => (order.indexOf(a.category) - order.indexOf(b.category)) || (a.price - b.price),
-    'price-asc' : (a,b) => a.price - b.price,
-    'price-desc': (a,b) => b.price - a.price,
-    'name-asc'  : (a,b) => a.name.localeCompare(b.name, 'ru'),
-    'name-desc' : (a,b) => b.name.localeCompare(a.name, 'ru'),
+    'cat-brand' : (a,b) => (ci(a) - ci(b)) || cmpBrand(a,b) || cmpLine(a,b) || cmpNote(a,b) || cmpTail(a,b),
+    'brand'     : (a,b) => cmpBrand(a,b) || (ci(a) - ci(b)) || cmpLine(a,b) || cmpNote(a,b) || cmpTail(a,b),
+    'price-asc' : (a,b) => (a.price - b.price) || cmpBrand(a,b) || cmpLine(a,b) || cmpVol(a,b) || byIdKey(a,b),
+    'price-desc': (a,b) => (b.price - a.price) || cmpBrand(a,b) || cmpLine(a,b) || cmpVol(a,b) || byIdKey(a,b),
+    'name-asc'  : (a,b) => cmpFull(a,b) || cmpVol(a,b) || byIdKey(a,b),       // объёмы всегда по возрастанию
+    'name-desc' : (a,b) => cmpFull(b,a) || cmpVol(a,b) || byIdKey(a,b),
   };
-  return arr.sort(cmps[f.sort] || cmps['cat-price']);
+  return arr.sort(cmps[filters.sort] || cmps['cat-brand']);
 }
 const priceSet = () => (filters.pmin != null && filters.pmin !== '') || (filters.pmax != null && filters.pmax !== '');
 /* число активных фильтров; поиск не считаем — он и так виден в поле */
-function filterCount(){ return (priceSet() ? 1 : 0) + filters.cats.length; }
+function filterCount(){ return (priceSet() ? 1 : 0) + filters.cats.length + (filters.brand ? 1 : 0) + (filters.abv ? 1 : 0) + filters.scen.length; }
 function filtersActive(){ return !!(filters.q || filterCount()); }
 /* «до 25 €», «от 100 €», «25–50 €» */
 function priceLabel(){
@@ -755,12 +1096,11 @@ function priceLabel(){
 function priceSwapped(){ return filters.pmin != null && filters.pmin !== '' && filters.pmax != null && filters.pmax !== '' && filters.pmin > filters.pmax; }
 
 /* ================= отрисовка ================= */
-/* счётчики категорий — с учётом поиска и цены (категорию не учитываем): видно, где есть товар,
+/* счётчики категорий — с учётом поиска, цены, подборов и бренда (категорию не учитываем): видно, где есть товар,
    нулевые приглушены; выбранный чип прокручивается в поле зрения */
 function renderChips(){
-  const nq = filters.q ? norm(filters.q) : '';
-  const counts = {};
-  catalog().forEach(p => { if (matchesSearch(p, nq) && matchesPrice(p)) counts[p.category] = (counts[p.category]||0) + 1; });
+  const qw = queryWords(), counts = {};
+  catalog().forEach(p => { if (passesBase(p, qw, 'cats')) counts[p.category] = (counts[p.category]||0) + 1; });
   let html = `<button class="chip ${filters.cats.length ? '' : 'on'}" data-cat="" aria-pressed="${!filters.cats.length}">Все</button>`;
   for (const c of base.categories){
     const on = filters.cats.includes(c.id), n = counts[c.id] || 0;
@@ -768,15 +1108,65 @@ function renderChips(){
   }
   const el = $('#catChips');
   el.innerHTML = html;
-  el.classList.toggle('overflow', el.scrollWidth > el.clientWidth + 4);
-  const selChip = el.querySelector('.chip.on:not([data-cat=""])') || el.querySelector('.chip.on');
-  if (selChip) el.scrollLeft = Math.max(0, selChip.offsetLeft - (el.clientWidth - selChip.offsetWidth) / 2);
+  /* измерения ленты — после разметки (при первом рендере ширина ещё 0, иначе прокрутка считается неверно) */
+  requestAnimationFrame(() => {
+    el.classList.toggle('overflow', el.scrollWidth > el.clientWidth + 4);
+    const selChip = el.querySelector('.chip.on:not([data-cat=""])') || el.querySelector('.chip.on');
+    if (selChip) el.scrollLeft = Math.max(0, selChip.offsetLeft - (el.clientWidth - selChip.offsetWidth) / 2);
+  });
 }
-/* применённые фильтры одним рядом: каждый можно снять, «Сбросить всё» — рядом */
+/* ряд «Подобрать»: счётчик чипа — с учётом всех фильтров, кроме самого подбора;
+   подбор без единой позиции во всём каталоге не показываем (демо-база, другие каталоги) */
+function renderPick(){
+  const qw = queryWords(), cnt = {}, total = {};
+  catalog().forEach(p => SCENARIOS.forEach(s => {
+    if (!s.test(p)) return;
+    total[s.id] = (total[s.id] || 0) + 1;
+    if (passesBase(p, qw, s.id)) cnt[s.id] = (cnt[s.id] || 0) + 1;
+  }));
+  const html = SCENARIOS.filter(s => total[s.id]).map(s => {
+    const on = filters.scen.includes(s.id), n = cnt[s.id] || 0;
+    return `<button class="pchip ${on?'on':''} ${!n && !on ? 'zero' : ''}" data-scen="${s.id}" aria-pressed="${on}" title="${esc(s.hint)}">${SCEN_SVG[s.icon]}${s.label}<b>${n}</b></button>`;
+  }).join('');
+  const row = $('#pickRow');
+  row.innerHTML = html; $('#pickRowSheet').innerHTML = html;
+  requestAnimationFrame(() => row.classList.toggle('overflow', row.scrollWidth > row.clientWidth + 4));
+}
+/* бренды листа «Фильтры»: те, что есть в текущем результате без учёта самого бренда, по алфавиту, с числом позиций;
+   брендов больше 14 — показываем только с ≥2 позициями (активный всегда) */
+function renderBrandRow(){
+  const qw = queryWords(), counts = new Map();
+  catalog().forEach(p => { if (passesBase(p, qw, 'brand')){ const b = brandOf(p); counts.set(b, (counts.get(b) || 0) + 1); } });
+  const names = [...counts.keys()].sort((a, b) => a.localeCompare(b, 'ru'));
+  const shown = names.length > 14 ? names.filter(b => counts.get(b) >= 2 || b === filters.brand) : names;
+  $('#brandRow').innerHTML = `<button class="preset ${filters.brand ? '' : 'on'}" data-brand="" aria-pressed="${!filters.brand}">Все бренды</button>` +
+    shown.map(b => `<button class="preset ${filters.brand === b ? 'on' : ''}" data-brand="${esc(b)}" aria-pressed="${filters.brand === b}">${esc(b)}<span class="cnt">${counts.get(b) || 0}</span></button>`).join('');
+  const rest = names.length - shown.length;
+  $('#brandHint').textContent = rest > 0 ? `Ещё ${rest} ${plural(rest,'бренд','бренда','брендов')} с одной позицией — нажмите название бренда на карточке` : '';
+}
+/* крепость в листе «Фильтры»: один диапазон, счётчик — с учётом всех фильтров, кроме самой крепости;
+   подсказка — у скольких позиций крепость пока не заполнена (они не входят ни в один диапазон) */
+function renderAbvRow(){
+  const qw = queryWords(), counts = {};
+  let unknown = 0;
+  catalog().forEach(p => {
+    if (!passesBase(p, qw, 'abv')) return;
+    const a = abvOf(p.abv), r = a == null ? null : ABV_RANGES.find(x => x.test(a));
+    if (r) counts[r.id] = (counts[r.id] || 0) + 1; else unknown++;
+  });
+  $('#abvRow').innerHTML = `<button class="preset ${filters.abv ? '' : 'on'}" data-abv="" aria-pressed="${!filters.abv}">любая</button>` +
+    ABV_RANGES.map(r => `<button class="preset ${filters.abv === r.id ? 'on' : ''}" data-abv="${r.id}" aria-pressed="${filters.abv === r.id}">${r.label} <span class="cnt">${counts[r.id] || 0}</span></button>`).join('');
+  $('#abvHint').textContent = unknown ? `Крепость пока не заполнена у ${unknown} ${plural(unknown,'позиции','позиций','позиций')} — в диапазоны они не входят` : '';
+}
+/* применённые фильтры одним рядом: подборы, категории, цена, крепость, бренд — каждый снимается крестиком, «Сбросить всё» рядом */
 function renderActiveFilters(){
-  const chips = filters.cats.map(c =>
-    `<span class="achip">${esc(catName(c))}<button data-rmcat="${esc(c)}" aria-label="Убрать фильтр «${esc(catName(c))}»">✕</button></span>`);
+  const chips = filters.scen.map(id => scenById(id)).filter(Boolean).map(s =>
+    `<span class="achip">${esc(s.label)}<button data-rmscen="${esc(s.id)}" aria-label="Убрать подбор «${esc(s.label)}»">✕</button></span>`);
+  chips.push(...filters.cats.map(c =>
+    `<span class="achip">${esc(catName(c))}<button data-rmcat="${esc(c)}" aria-label="Убрать фильтр «${esc(catName(c))}»">✕</button></span>`));
   if (priceSet()) chips.push(`<span class="achip">${esc(priceLabel())}<button data-rmprice="1" aria-label="Убрать фильтр по цене">✕</button></span>`);
+  if (filters.abv) chips.push(`<span class="achip">Крепость: ${esc((abvRange(filters.abv) || {}).label)}<button data-rmabv="1" aria-label="Убрать фильтр по крепости">✕</button></span>`);
+  if (filters.brand) chips.push(`<span class="achip">Бренд: ${esc(filters.brand)}<button data-rmbrand="1" aria-label="Убрать фильтр по бренду">✕</button></span>`);
   if (chips.length) chips.push('<button class="linklike" id="btnClearFilters">Сбросить всё</button>');
   $('#activeFilters').innerHTML = chips.join('');
 }
@@ -790,36 +1180,53 @@ function syncPresets(){
   $('#priceHint').textContent = priceSwapped() ? '«От» больше «до» — диапазон прочитан как ' + priceLabel() : '';
 }
 /* правка видима в карточке (дата проверки сама по себе «карандаш» не зажигает) */
-const VISIBLE_FIELDS = ['name','price','volume','country','category','img','code'];
+const VISIBLE_FIELDS = ['name','price','volume','country','category','img','code','brand','abv'];
 function isLocalEdit(id){
   const e = overlay.edited[id] || {};
   return overlay.added.some(x => x.id === id) || VISIBLE_FIELDS.some(k => k in e);
 }
+const SVG_PLUS  = '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3.5v11M3.5 9h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const SVG_CHECK = '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/* кнопка «добавить» на карточке: ＋ или галочка */
+const addBtnHtml = sel => `<button class="addbtn" data-act="sel" aria-pressed="${sel}" aria-label="${sel ? 'Убрать из выбора' : 'Выбрать'}">${sel ? SVG_CHECK : SVG_PLUS}</button>`;
+const qbadgeHtml = n => `<span class="qbadge" title="В списке ${n} ${plural(n,'бутылка','бутылки','бутылок')}">×${n}</span>`;
 function cardHtml(p){
-  const sel = selection.includes(p.id);
-  const n = qtyOf(p.id);
-  const edited = isLocalEdit(p.id);
+  const sel = selection.includes(p.id), n = qtyOf(p.id);
+  const np = nameParts(p);
   const img = p.img ? `<img loading="lazy" src="${esc(p.img)}" alt="${esc(p.name)}">`
                     : `<div class="nophoto">нет фото</div>`;
-  return `<div class="card ${sel?'sel':''}" data-id="${p.id}">
+  const meta = [p.country, isLocalEdit(p.id) ? '✎' : ''].filter(Boolean).join(' · ');
+  const chip = [p.volume, abvText(p.abv)].filter(Boolean).join(' · ');      // «1 л · 40%»
+  return `<div class="card ${sel?'sel':''}" data-id="${esc(p.id)}">
     <div class="ph">${img}
-      <div class="cat-badge">${esc(catName(p.category))}</div>
-      <div class="cbtns">
-        <button class="cbtn ${sel?'sel-on':''}" data-act="sel" aria-label="${sel?'Убрать из выбора':'Выбрать'}">${sel?'✓':'＋'}</button>
-        <button class="cbtn" data-act="share" aria-label="Поделиться">↗</button>
-      </div>
-      ${sel && n > 1 ? `<div class="qty-badge" title="В списке ${n} ${plural(n,'бутылка','бутылки','бутылок')}">×${n}</div>` : ''}
+      ${chip ? `<span class="vol">${esc(chip)}</span>` : ''}
+      ${sel && n > 1 ? qbadgeHtml(n) : ''}
+      <button class="cbtn" data-act="share" aria-label="Поделиться" title="Поделиться">↗</button>
     </div>
     <div class="info">
-      <div class="nm">${esc(p.name)}</div>
-      <div class="meta">${esc([p.volume, p.country].filter(Boolean).join(' · '))}${edited ? ' · ✎' : ''}</div>
-      <div class="pr">${fmt(p.price)}</div>
+      ${showCatBadge ? `<div class="cat">${esc(catName(p.category))}</div>` : ''}
+      ${np.solo ? '' : `<button class="brow" data-act="brand" title="Все товары бренда" aria-label="Показать все товары бренда ${esc(np.brand)}">${esc(np.brand)}</button>`}
+      <div class="nm">${esc(np.solo ? np.full : np.line)}</div>
+      ${np.note ? `<div class="tag">${esc(np.note)}</div>` : ''}
+      ${meta ? `<div class="meta">${esc(meta)}</div>` : ''}
+      <div class="prrow"><div class="pr">${fmt(p.price)}</div>${addBtnHtml(sel)}</div>
     </div>
   </div>`;
 }
+/* сетка: в сортировке по категориям перед первой карточкой категории — заголовок с числом позиций;
+   в остальных видах, когда категорий видно несколько, категория пишется на карточке */
 function renderGrid(){
   const arr = filteredProducts();
-  $('#grid').innerHTML = arr.map(cardHtml).join('');
+  const catN = {}; arr.forEach(p => { catN[p.category] = (catN[p.category] || 0) + 1; });
+  const manyCats = Object.keys(catN).length >= 2;
+  const headers = effSort() === 'cat-brand' && manyCats;
+  showCatBadge = !headers && manyCats;
+  let html = '', lastCat = null;
+  for (const p of arr){
+    if (headers && p.category !== lastCat){ html += `<h2 class="sec">${esc(catName(p.category))}<b>${catN[p.category]}</b></h2>`; lastCat = p.category; }
+    html += cardHtml(p);
+  }
+  $('#grid').innerHTML = html;
   const total = catalog().length, n = arr.length, fc = filterCount();
   $('#resultCount').textContent = filtersActive() ? `${n} из ${total}` : `${total} ${plural(total,'товар','товара','товаров')}`;
   $('#btnFilters').classList.toggle('on', fc > 0);
@@ -831,18 +1238,30 @@ function renderGrid(){
   if (!n){
     const what = [
       filters.q ? 'по запросу «' + filters.q + '»' : '',
-      fc ? 'с фильтрами: ' + [filters.cats.map(catName).join(', '), priceSet() ? priceLabel() : ''].filter(Boolean).join(', ') : '',
+      fc ? 'с фильтрами: ' + [
+        filters.scen.map(id => scenById(id)).filter(Boolean).map(s => s.label).join(', '),
+        filters.cats.map(catName).join(', '),
+        priceSet() ? priceLabel() : '',
+        filters.abv ? 'крепость ' + (abvRange(filters.abv) || {}).label : '',
+        filters.brand ? 'бренд ' + filters.brand : '',
+      ].filter(Boolean).join(', ') : '',
     ].filter(Boolean).join(' и ');
     $('#emptyText').textContent = 'Ничего не найдено' + (what ? ' ' + what : '') + '.';
     /* выходы адресные: убрать то, что сузило список, — по одному */
     $('#btnEmptyReset').textContent = filters.q && fc ? 'Сбросить поиск и фильтры' : filters.q ? 'Очистить поиск' : 'Сбросить фильтры';
     $('#emptyAlt').innerHTML = [
+      filters.scen.length ? '<button class="linklike" data-alt="scen">Убрать подборы</button>' : '',
       priceSet() ? '<button class="linklike" data-alt="price">Без ограничения по цене</button>' : '',
+      filters.abv ? '<button class="linklike" data-alt="abv">Без ограничения по крепости</button>' : '',
       filters.cats.length ? '<button class="linklike" data-alt="cats">Искать во всех категориях</button>' : '',
+      filters.brand ? '<button class="linklike" data-alt="brand">Показать все бренды</button>' : '',
       filters.q ? '<button class="linklike" data-alt="q">Очистить только поиск</button>' : '',
     ].filter(Boolean).join('');
   }
+  renderPick();
   renderChips();
+  renderBrandRow();
+  renderAbvRow();
   renderActiveFilters();
   syncPresets();
   renderBar();
@@ -870,16 +1289,25 @@ function stepperHtml(id, n){
     <button class="mini" data-inc="${id}" aria-label="Прибавить количество">+</button>
   </div>`;
 }
-/* перерисовать одну карточку сетки (бейдж ×N после изменения количества) */
+/* перерисовать одну карточку сетки точечно: класс выбора, кнопка «добавить» и бейдж ×N — фото не мигает */
 function updateCard(id){
   const el = document.querySelector('#grid .card[data-id="' + String(id).replace(/"/g, '') + '"]');
   const p = byId(id);
-  if (el && p) el.outerHTML = cardHtml(p);
+  if (!el || !p) return;
+  const sel = selection.includes(id), n = qtyOf(id);
+  el.classList.toggle('sel', sel);
+  const btn = el.querySelector('.addbtn');
+  if (btn) btn.outerHTML = addBtnHtml(sel);
+  const old = el.querySelector('.qbadge');
+  if (sel && n > 1){
+    if (old) old.outerHTML = qbadgeHtml(n); else el.querySelector('.ph').insertAdjacentHTML('beforeend', qbadgeHtml(n));
+  } else if (old) old.remove();
 }
+/* выбор позиции не перерисовывает сетку: обновляется одна карточка и панель */
 function toggleSel(id){
   const i = selection.indexOf(id);
   if (i >= 0){ selection.splice(i, 1); delete qty[id]; saveQty(); } else selection.push(id);
-  saveSel(); renderGrid();
+  saveSel(); updateCard(id); renderBar();
   if ($('#drawer').classList.contains('open')) renderDrawer();
   if ($('#modalDetail').classList.contains('open') && detailId === id) syncDetailSelBtn();
 }
@@ -898,11 +1326,22 @@ function selTotals(){
 function renderBar(){
   const t = selTotals();
   $('#bottomBar').classList.toggle('hidden', !t.count);
-  if (!t.count) return;
-  $('#selCount').textContent = `${t.count} ${plural(t.count,'позиция','позиции','позиций')}`;
-  $('#selSum').textContent = t.multi
-    ? `${t.units} ${plural(t.units,'бутылка','бутылки','бутылок')} · Σ ${fmt(t.sum)}`
-    : 'Σ ' + fmt(t.sum);
+  if (t.count){
+    $('#selCount').textContent = `Список · ${t.count} ${plural(t.count,'позиция','позиции','позиций')}`;
+    $('#selSum').textContent = t.multi
+      ? `${t.units} ${plural(t.units,'бутылка','бутылки','бутылок')} · Σ ${fmt(t.sum)}`
+      : 'Σ ' + fmt(t.sum);
+  }
+  syncBarH();
+}
+/* фактическая высота панели → --barh: от неё считаются запас body под панель, тост и «наверх».
+   Безопасная зона входит в offsetHeight панели, а в запасе body она добавляется отдельно — вычитаем */
+function syncBarH(){
+  const bar = $('#bottomBar');
+  let h = bar.classList.contains('hidden') ? 0 : bar.offsetHeight;
+  const sab = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab'));
+  if (h && sab > 0) h -= sab;
+  document.documentElement.style.setProperty('--barh', Math.max(0, h) + 'px');
 }
 
 /* ================= шторка выбранных ================= */
@@ -939,18 +1378,44 @@ function moveSel(i, dir){
 }
 
 /* ================= детальная карточка ================= */
+/* шапка: надзаголовок-бренд (у solo его нет), линия, тег набора; ниже — цена, метаданные, «Другие объёмы», «Все товары бренда» */
 function openDetail(id){
   const p = byId(id); if (!p) return;
   detailId = id;
   const di = $('#dImg');
   if (p.img){ di.src = p.img; di.style.display = ''; di.onerror = () => { di.style.display = 'none'; }; }
   else { di.removeAttribute('src'); di.style.display = 'none'; }
-  $('#dName').textContent = p.name;
+  const np = nameParts(p);
+  const db = $('#dBrand');
+  db.textContent = np.brand;
+  db.setAttribute('aria-label', 'Показать все товары бренда ' + np.brand);
+  db.classList.toggle('hidden', np.solo);
+  $('#dName').textContent = np.solo ? np.full : np.line;
+  $('#dTag').textContent = np.note;
+  $('#dTag').classList.toggle('hidden', !np.note);
   $('#dPrice').textContent = fmt(p.price);
-  $('#dMeta').textContent = [p.volume, p.country, catName(p.category), p.code ? 'арт. ' + p.code : ''].filter(Boolean).join(' · ');
+  $('#dMeta').textContent = [p.volume, abvText(p.abv), p.country, catName(p.category), p.code ? 'арт. ' + p.code : ''].filter(Boolean).join(' · ');
   $('#dSeen').textContent = p.seen_at ? 'Проверено по фото витрины: ' + fmtDate(p.seen_at) : 'По фото витрины ещё не проверялось';
+  renderVariants(p);
   syncDetailSelBtn();
   openModal('modalDetail');
+}
+/* «Другие объёмы»: тот же продукт (бренд + линия) в другой фасовке — чипы, текущий подсвечен;
+   кнопка «Все товары бренда (N)» — когда у бренда больше одной позиции */
+function renderVariants(p){
+  const same = catalog().filter(x => lineKey(x) === lineKey(p)).sort(cmpVol);
+  const dv = $('#dVariants');
+  dv.classList.toggle('hidden', same.length < 2);
+  if (same.length >= 2){
+    dv.innerHTML = '<div class="fs-label">Другие объёмы</div><div class="vrow">' + same.map(x => {
+      const cur = x.id === p.id;
+      return `<button class="vchip ${cur ? 'cur' : ''}" data-vid="${esc(x.id)}"${cur ? ' aria-current="true"' : ''}>${esc(x.volume || 'объём не указан')} · ${fmt(x.price)}</button>`;
+    }).join('') + '</div>';
+  }
+  const n = catalog().filter(x => brandOf(x) === brandOf(p)).length;
+  const bb = $('#dBrandBtn');
+  bb.textContent = `Все товары бренда (${n})`;
+  bb.classList.toggle('hidden', n < 2);
 }
 function syncDetailSelBtn(){
   const p = byId(detailId); if (!p) return;
@@ -1052,6 +1517,7 @@ function openEdit(ctx){
   $('#fPrice').value = p.price != null ? String(p.price).replace('.', ',') : '';
   $('#fVol').value = p.volume || '';
   $('#fCountry').value = p.country || '';
+  $('#fBrand').value = p.brand || '';
   $('#fCode').value = p.code || '';
   const prev = $('#fImgPreview'), none = $('#fImgNone');
   if (p.img){ prev.src = p.img; prev.style.display = ''; none.style.display = 'none'; }
@@ -1088,6 +1554,9 @@ $('#btnFSave').addEventListener('click', () => {
     code: $('#fCode').value.trim(),
   };
   if (editImgData !== undefined) fields.img = editImgData;
+  /* бренд необязателен: при добавлении пустое поле не пишем, при правке пустое поле сбрасывает явный бренд */
+  const brand = $('#fBrand').value.trim();
+  if (brand || editCtx.mode === 'edit') fields.brand = brand;
   if (editCtx.mode === 'new'){
     overlay.added.push({id: 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), img: null, ...fields});
     toast('Позиция добавлена');
@@ -1113,6 +1582,7 @@ $('#btnFDelete').addEventListener('click', () => {
   confirmAction(`Убрать позицию «${p.name}» из каталога? Её можно будет восстановить в «Удалённых позициях».`, () => {
     removeItem(editCtx.id, 'удалено вручную');
     closeModal('modalEdit');
+    saveOverlay();          // сохранить удаление и сбросить кэш каталога — иначе карточка останется в списке
     renderGrid();
     toast('Позиция убрана из каталога (помечена удалённой)');
   });
@@ -1159,6 +1629,7 @@ const KIND_LABEL = {
   tag_ambiguous: 'неясно, какой ценник к какому товару', tag_date_unreadable: 'дата на ценнике не читается',
   code_unclear: 'артикул читается неуверенно', code_unreadable: 'артикул не читается', code_conflict: 'артикул не совпадает с базой',
   code_name_conflict: 'артикул совпадает, а название нет', match_ambiguous: 'похожи несколько товаров из базы',
+  abv_conflict: 'крепость на разных фото разная', abv_mismatch: 'крепость на ценнике отличается от базы',
   no_match: 'в базе нет такого товара', edge_partial: 'товар попал в кадр частично', duplicate_suspect: 'возможный дубль с другого фото',
   low_resolution: 'мелко или размыто', glare: 'блик', occlusion: 'закрыт другим товаром', currency: 'валюта не евро',
   coverage_doubt: 'возможно, витрина снята не полностью', coverage_inferred: 'покрытие оценено автоматически',
@@ -1179,7 +1650,8 @@ function issueLabel(x){
   const label = KIND_LABEL[x.kind] || x.kind || 'unclear';
   let text = !x.note ? label : (x.note.indexOf(label) === 0 ? x.note : label + ': ' + x.note);
   const alts = x.alternatives.length ? x.alternatives : x.candidates;
-  if (alts.length) text += ' (варианты: ' + alts.map(v => (typeof v === 'number' && /^price/.test(x.kind)) ? fmt(v) : String(v)).join(' / ') + ')';
+  if (alts.length) text += ' (варианты: ' + alts.map(v => (typeof v === 'number' && /^price/.test(x.kind)) ? fmt(v)
+    : (typeof v === 'number' && /^abv/.test(x.kind)) ? v + '%' : String(v)).join(' / ') + ')';
   return text;
 }
 /* Файл предложения → proposal.items[] с решённой целью и состоянием галочки.
@@ -1244,7 +1716,7 @@ function diffRowHtml(r, i){
   const t = r.targetId ? byAnyId(r.targetId) : null;
   if (r.op === 'new'){
     nm = esc(f.name || 'Без названия');
-    sub = `цена: <b class="newval">${priceText(f.price)}</b>${f.volume ? ' · объём: ' + esc(f.volume) : ''}${f.country ? ' · ' + esc(f.country) : ''}${f.category ? ' · ' + esc(catName(validCat(f.category))) : ''}${f.img ? ' · фото приложено' : ''}`;
+    sub = `цена: <b class="newval">${priceText(f.price)}</b>${f.volume ? ' · объём: ' + esc(f.volume) : ''}${abvOf(f.abv) != null ? ' · крепость: ' + abvText(f.abv) : ''}${f.brand ? ' · бренд: ' + esc(f.brand) : ''}${f.country ? ' · ' + esc(f.country) : ''}${f.category ? ' · ' + esc(catName(validCat(f.category))) : ''}${f.img ? ' · фото приложено' : ''}`;
   } else if (r.op === 'price'){
     nm = esc(t ? t.name : (f.name || '?'));
     sub = `цена: <span class="oldval">${fmt(Number(f.old_price != null ? f.old_price : (t ? t.price : 0)))}</span> → <b class="newval">${priceText(f.price)}</b>`;
@@ -1253,6 +1725,7 @@ function diffRowHtml(r, i){
     const parts = [`убран из каталога${t && t.deleted_at ? ' ' + fmtDate(t.deleted_at) : ''} — вернуть`];
     if (Number(f.price) > 0 && (!t || Number(f.price) !== t.price)) parts.push(`цена: ${t ? `<span class="oldval">${fmt(t.price)}</span> → ` : ''}<b class="newval">${fmt(Number(f.price))}</b>`);
     if (f.volume && (!t || f.volume !== t.volume)) parts.push(`объём: <b class="newval">${esc(f.volume)}</b>`);
+    if (abvOf(f.abv) != null && (!t || !abvOf(t.abv) || Math.abs(abvOf(f.abv) - abvOf(t.abv)) > 0.05)) parts.push(`крепость: ${t && abvOf(t.abv) ? abvText(t.abv) + ' → ' : ''}<b class="newval">${abvText(f.abv)}</b>`);
     sub = parts.join('<br>');
   } else if (r.op === 'update'){
     nm = esc(t ? t.name : (f.name || '?'));
@@ -1260,9 +1733,11 @@ function diffRowHtml(r, i){
     if (f.name && t && f.name !== t.name) parts.push(`название: <span class="oldval">${esc(t.name)}</span> → <b class="newval">${esc(f.name)}</b>`);
     if (f.price != null && f.price !== '' && Number(f.price) > 0 && (!t || Number(f.price) !== t.price)) parts.push(`цена: ${t ? `<span class="oldval">${fmt(t.price)}</span> → ` : ''}<b class="newval">${fmt(Number(f.price))}</b>`);
     if (f.volume && (!t || f.volume !== t.volume)) parts.push(`объём: ${t && t.volume ? `<span class="oldval">${esc(t.volume)}</span> → ` : ''}<b class="newval">${esc(f.volume)}</b>`);
+    if (f.brand && (!t || f.brand !== t.brand)) parts.push(`бренд: ${t && t.brand ? `<span class="oldval">${esc(t.brand)}</span> → ` : ''}<b class="newval">${esc(f.brand)}</b>`);
     if (f.country && (!t || f.country !== t.country)) parts.push(`страна: ${t && t.country ? `<span class="oldval">${esc(t.country)}</span> → ` : ''}<b class="newval">${esc(f.country)}</b>`);
     if (f.category && validCat(f.category) !== (t && t.category)) parts.push(`категория: <b class="newval">${esc(catName(validCat(f.category)))}</b>`);
     if (f.code && (!t || f.code !== t.code)) parts.push(`артикул: <b class="newval">${esc(f.code)}</b>`);
+    if (abvOf(f.abv) != null && (!t || !abvOf(t.abv) || Math.abs(abvOf(f.abv) - abvOf(t.abv)) > 0.05)) parts.push(`крепость: ${t && abvOf(t.abv) ? `<span class="oldval">${abvText(t.abv)}</span> → ` : ''}<b class="newval">${abvText(f.abv)}</b>`);
     if (f.img && (!t || f.img !== t.img)) parts.push('новое фото');
     sub = parts.join('<br>') || 'без изменений — подтвердить товар и обновить дату проверки';
   } else if (r.op === 'remove'){
@@ -1353,6 +1828,8 @@ function applyProposal(){
       const ch = {};
       ['name','volume','country','code'].forEach(k => { if (f[k]) ch[k] = String(f[k]); });
       if (f.category) ch.category = validCat(f.category);
+      if (f.brand) ch.brand = String(f.brand);
+      if (abvOf(f.abv) != null){ ch.abv = abvOf(f.abv); ch.abv_src = 'tag'; }     // крепость приходит с ценника
       if (Number(f.price) > 0) ch.price = Number(f.price);
       if (f.img) ch.img = f.img;
       return ch;
@@ -1363,7 +1840,7 @@ function applyProposal(){
       const id = (typeof f.id === 'string' && f.id && !byAnyId(f.id)) ? f.id : ('local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
       overlay.added.push({id, name: String(f.name || 'Без названия'), category: validCat(f.category), price,
                           volume: String(f.volume || ''), country: String(f.country || ''), img: f.img || null,
-                          seen_at: date, ...(f.code ? {code: String(f.code)} : {})});
+                          seen_at: date, ...(f.code ? {code: String(f.code)} : {}), ...(f.brand ? {brand: String(f.brand)} : {}), ...(abvOf(f.abv) != null ? {abv: abvOf(f.abv), abv_src: 'tag'} : {})});
       stat.new++;
     } else if (r.op === 'price'){
       const price = Number(f.price);
@@ -1401,6 +1878,7 @@ function exportJsText(){
   const prods = allProducts().map(p => {
     const o = {...p};
     if (!o.img) delete o.img;
+    if (!o.brand) delete o.brand;          // пустой бренд в файл не пишем — он вычисляется из названия
     if (!o.deleted){ delete o.deleted; delete o.deleted_at; delete o.deleted_reason; }
     return o;
   });
@@ -1447,6 +1925,7 @@ async function buildSingleFile(){
   const items = [];
   for (const p0 of allProducts()){
     const o = {...p0};
+    if (!o.brand) delete o.brand;
     if (o.img && /^(https?:|img\/)/i.test(o.img)){
       try { o.img = await blobToDataURI(await (await fetch(o.img)).blob()); } catch(e){ /* оставим ссылку */ }
     }
@@ -1476,6 +1955,8 @@ function snapshotText(){
     const o = {id: p.id, name: p.name, category: p.category};
     if (p.volume) o.volume = p.volume;
     if (p.country) o.country = p.country;
+    if (p.brand) o.brand = p.brand;
+    if (abvOf(p.abv) != null) o.abv = abvOf(p.abv);
     if (p.price != null) o.price = p.price;
     if (p.code) o.code = String(p.code);
     if (p.deleted){ o.deleted = true; if (p.deleted_at) o.deleted_at = p.deleted_at; }
@@ -1506,10 +1987,24 @@ function doSnapshot(shareIt){
 }
 
 /* ================= сброс и служебное ================= */
+/* от глубины прокрутки: свёрнута ли строка заголовка шапки (порог с запасом, чтобы не дрожала на границе) и виден ли «наверх» */
+function syncScrollUI(){
+  const y = window.scrollY;
+  if (y > 60) $('#hdr').classList.add('compact'); else if (y < 10) $('#hdr').classList.remove('compact');
+  $('#toTop').classList.toggle('show', y > 900);
+}
+/* фильтр по бренду: с карточки — переключатель, из карточки позиции — установить;
+   список перерисовывается, при глубокой прокрутке плавно возвращаемся к началу */
+function setBrandFilter(brand, toggle){
+  filters.brand = (toggle && filters.brand === brand) ? null : brand;
+  saveFilters(); renderGrid();
+  if (window.scrollY > 200) window.scrollTo({top: 0, behavior: 'smooth'});
+}
 function resetLocal(){
   confirmAction('Убрать все локальные правки и вернуться к базовой версии? Помеченные удалёнными позиции на этом устройстве снова появятся, даты проверки сбросятся.', () => {
     overlay = {added: [], edited: {}, deleted: []};
-    clearSel(); saveOverlay();
+    saveOverlay();          // сначала сброс кэша каталога — иначе список перерисуется из старого кэша
+    clearSel();
     closeModal('menuSheet');
     toast('Каталог сброшен к базовой версии');
   });
@@ -1561,9 +2056,9 @@ function wireEvents(){
     priceHandler(b.dataset.max !== '');
   });
   $('#sortSel').addEventListener('change', e => { filters.sort = e.target.value; saveFilters(); renderGrid(); });
-  /* сброс цены и категорий; поиск остаётся (у него своя ✕), если не просят сбросить всё */
+  /* сброс цены, крепости, категорий, подборов и бренда; поиск остаётся (у него своя ✕), если не просят сбросить всё */
   const resetFilters = withSearch => {
-    filters = {q: withSearch ? '' : filters.q, cats: [], pmin: null, pmax: null, pmaxx: false, sort: filters.sort};
+    filters = {q: withSearch ? '' : filters.q, cats: [], pmin: null, pmax: null, pmaxx: false, sort: filters.sort, abv: null, brand: null, scen: []};
     if (withSearch) $('#q').value = '';
     $('#priceMin').value = ''; $('#priceMax').value = '';
     saveFilters(); renderGrid();
@@ -1575,6 +2070,9 @@ function wireEvents(){
     const b = e.target.closest('[data-alt]'); if (!b) return;
     if (b.dataset.alt === 'price'){ filters.pmin = null; filters.pmax = null; filters.pmaxx = false; $('#priceMin').value = ''; $('#priceMax').value = ''; }
     else if (b.dataset.alt === 'cats') filters.cats = [];
+    else if (b.dataset.alt === 'scen') filters.scen = [];
+    else if (b.dataset.alt === 'abv') filters.abv = null;
+    else if (b.dataset.alt === 'brand') filters.brand = null;
     else if (b.dataset.alt === 'q'){ filters.q = ''; $('#q').value = ''; }
     saveFilters(); renderGrid();
   });
@@ -1582,11 +2080,36 @@ function wireEvents(){
   $('#activeFilters').addEventListener('click', e => {
     const rc = e.target.closest('[data-rmcat]');
     if (rc){ filters.cats = filters.cats.filter(c => c !== rc.dataset.rmcat); saveFilters(); renderGrid(); return; }
+    const rs = e.target.closest('[data-rmscen]');
+    if (rs){ filters.scen = filters.scen.filter(id => id !== rs.dataset.rmscen); saveFilters(); renderGrid(); return; }
+    if (e.target.closest('[data-rmabv]')){ filters.abv = null; saveFilters(); renderGrid(); return; }
+    if (e.target.closest('[data-rmbrand]')){ filters.brand = null; saveFilters(); renderGrid(); return; }
     if (e.target.closest('[data-rmprice]')){
       filters.pmin = null; filters.pmax = null; filters.pmaxx = false; $('#priceMin').value = ''; $('#priceMax').value = '';
       saveFilters(); renderGrid(); return;
     }
     if (e.target.closest('#btnClearFilters')) resetFilters(false);
+  });
+  // ряд «Подобрать» (над списком и в листе фильтров) — подборы сочетаются, клик переключает
+  const onScenClick = e => {
+    const b = e.target.closest('[data-scen]'); if (!b || !scenById(b.dataset.scen)) return;
+    const i = filters.scen.indexOf(b.dataset.scen);
+    if (i >= 0) filters.scen.splice(i, 1); else filters.scen.push(b.dataset.scen);
+    saveFilters(); renderGrid();
+  };
+  $('#pickRow').addEventListener('click', onScenClick);
+  $('#pickRowSheet').addEventListener('click', onScenClick);
+  // бренд в листе фильтров: чипы работают как переключатель, лист не закрывается (как у цены)
+  $('#brandRow').addEventListener('click', e => {
+    const b = e.target.closest('[data-brand]'); if (!b) return;
+    filters.brand = b.dataset.brand || null;
+    saveFilters(); renderGrid();
+  });
+  // крепость в листе фильтров: один диапазон, «любая» снимает фильтр, лист не закрывается (как у бренда)
+  $('#abvRow').addEventListener('click', e => {
+    const b = e.target.closest('[data-abv]'); if (!b) return;
+    filters.abv = abvRange(b.dataset.abv) ? b.dataset.abv : null;
+    saveFilters(); renderGrid();
   });
   // экранная клавиатура (iOS уменьшает только видимое окно): лист с полями уходит вверх
   if (window.visualViewport){
@@ -1606,14 +2129,15 @@ function wireEvents(){
     }
     saveFilters(); renderGrid();
   });
-  // сетка
+  // сетка: фото и название открывают карточку позиции, кнопки действуют сами
   $('#grid').addEventListener('click', e => {
     const card = e.target.closest('.card'); if (!card) return;
     const btn = e.target.closest('[data-act]');
     const id = card.dataset.id;
     if (btn){
       if (btn.dataset.act === 'sel') toggleSel(id);
-      if (btn.dataset.act === 'share') shareItems([id]);
+      else if (btn.dataset.act === 'share') shareItems([id]);
+      else if (btn.dataset.act === 'brand') setBrandFilter(nameParts(byId(id)).brand, true);
       return;
     }
     openDetail(id);
@@ -1652,6 +2176,33 @@ function wireEvents(){
   });
   $('#btnDShare').addEventListener('click', () => { if (detailId) shareItems([detailId]); });
   $('#btnDEdit').addEventListener('click', () => { if (detailId){ closeModal('modalDetail'); openEdit({mode: 'edit', id: detailId}); } });
+  // «Другие объёмы» — переключение внутри листа; надзаголовок-бренд и «Все товары бренда» — фильтр по бренду
+  $('#dVariants').addEventListener('click', e => {
+    const b = e.target.closest('[data-vid]'); if (!b) return;
+    openDetail(b.dataset.vid);
+    $('#modalDetail .sh-body').scrollTop = 0;
+  });
+  const brandFromDetail = () => {
+    const p = byId(detailId); if (!p) return;
+    closeModal('modalDetail');
+    setBrandFilter(brandOf(p), false);
+  };
+  $('#dBrand').addEventListener('click', brandFromDetail);
+  $('#dBrandBtn').addEventListener('click', brandFromDetail);
+  // прокрутка (пассивно, через requestAnimationFrame): сворачивается строка заголовка, появляется «наверх»
+  let scrollQueued = false;
+  window.addEventListener('scroll', () => {
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => { scrollQueued = false; syncScrollUI(); });
+  }, {passive: true});
+  $('#toTop').addEventListener('click', () => window.scrollTo({top: 0, behavior: 'smooth'}));
+  // ширина менялась (поворот, окно) — высота панели и затухание ленты подборов пересчитываются
+  window.addEventListener('resize', () => {
+    syncBarH();
+    const row = $('#pickRow');
+    row.classList.toggle('overflow', row.scrollWidth > row.clientWidth + 4);
+  });
   // меню
   $('#btnMenu').addEventListener('click', () => openModal('menuSheet'));
   $('#mAdd').addEventListener('click', () => { closeModal('menuSheet'); openEdit({mode: 'new'}); });
@@ -1819,9 +2370,10 @@ function init(){
   $('#q').value = filters.q || '';
   $('#priceMin').value = filters.pmin != null ? String(filters.pmin).replace('.', ',') : '';
   $('#priceMax').value = filters.pmax != null ? String(filters.pmax).replace('.', ',') : '';
-  $('#sortSel').value = filters.sort || 'cat-price';
+  $('#sortSel').value = effSort();
   wireEvents();
   renderGrid();
+  syncScrollUI();
   // фильтры восстановлены после перезапуска — сказать об этом, иначе список «сам» оказался коротким
   if (filterCount() || filters.q) toast(filterCount()
     ? 'Восстановлены фильтры (' + filterCount() + ')' + (filters.q ? ' и поиск' : '') + ' — сбросить можно под списком'
