@@ -23,7 +23,7 @@ SKILLS = ('catalog-photo-update', 'goods-catalog')
 ZIP_SKILL = 'catalog-photo-update'
 SCRIPTS = ('catalog_common.py', 'catalog_snapshot.py', 'catalog_match.py', 'catalog_proposal.py',
            'catalog_annotate.py', 'photo_tiles.py', 'photo_crop.py', 'photo_exif.py', 'extracted_merge.py',
-           'photo_tags.py', 'photo_ocr.py')
+           'photo_tags.py', 'photo_ocr.py', 'abv_backfill.py')
 DIST = os.path.join(ROOT, 'dist')
 UPLOAD_MD = u'''# Скилл «Обновление каталога по фото» — инструкция
 

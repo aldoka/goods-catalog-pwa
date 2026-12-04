@@ -92,6 +92,7 @@
 |---|---|
 | `name` | бренд + вариант как на этикетке бутылки, сверь с мелкой строкой ценника; расходятся — верь этикетке, расхождение опиши в `issues` (`name_unclear`) |
 | `volume` | мелкая строка ценника или этикетка бутылки; не видно — `null` + `{"kind": "volume_unknown", "note": "…"}` |
+| `abv` | крепость из мелкой строки ценника — число: `40`, `37.5` (в строке «… 40% 0.7л»). Напечатана неоднозначно или строки нет — `null`; по аналогии с другими бутылками бренда не заполняй |
 | `price`, `price_raw` | из таблицы по статусу (раздел выше); цена — только из таблицы |
 | `code`, `code_confidence` | из таблицы: 7 цифр есть → `code`, `code_confidence: "high"`; прочерк → `code: null`, `code_confidence: "low"` |
 | `category` | догадка по товару: `whiskey`, `liqueurs`, `vodka`, `gin`, `rum`, `cognac`, `brandy`, `tequila`, `sparkling`, `wine`, `vermouth`, `other`; не знаешь — `null` |
@@ -108,10 +109,10 @@
   "photo": "<фото>",
   "regions": [{"kind": "main", "note": "…"}, {"kind": "edge", "note": "…"}],
   "items": [
-    {"name": "Название как на этикетке", "volume": "1 л", "price": 27.0, "price_raw": "27,00 EUR",
+    {"name": "Название как на этикетке", "volume": "1 л", "abv": 40, "price": 27.0, "price_raw": "27,00 EUR",
      "currency": "EUR", "code": null, "code_confidence": "low", "category": "whiskey", "confidence": "high",
      "issues": [], "evidence": [{"photo": "<фото>", "bbox": [x0, y0, x1, y1], "price_bbox": [117, 165, 159, 194]}]},
-    {"name": "Название", "volume": null, "price": null, "price_raw": "", "currency": "EUR",
+    {"name": "Название", "volume": null, "abv": null, "price": null, "price_raw": "", "currency": "EUR",
      "code": null, "code_confidence": "low", "category": "whiskey", "confidence": "low",
      "issues": [{"kind": "price_unknown", "note": "ценник загорожен корзиной"}],
      "evidence": [{"photo": "<фото>", "bbox": [x0, y0, x1, y1]}]}

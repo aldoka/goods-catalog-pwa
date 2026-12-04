@@ -11,7 +11,9 @@ catalog-photo-update, references/extraction.md). Второй аргумент �
 каталога (catalog-snapshot.json) или сам каталог (JSON / data.js / catalog.enc).
 
 Сопоставление детерминированное: нормализованные название и объём, возраст,
-артикул, проверка правдоподобия цены. Неоднозначное не угадывается, а помечается
+артикул, проверка правдоподобия цены. Крепость (abv) из строки ценника проходит
+в предложение: для совпавшего товара — дополнить пустую или предложить с ценника
+при расхождении (abv_mismatch), для нового — полем операции. Неоднозначное не угадывается, а помечается
 для разбора агентом (issues + кандидаты в отчёте). Черновик ничего не меняет:
 применение — catalog_proposal.py apply либо импорт файла в приложении.
 """
@@ -57,6 +59,7 @@ KIND_TEXT = {
     'age_mismatch': 'другой возраст выдержки', 'tag_ambiguous': 'неясно, какой ценник к какому товару',
     'tag_date_unreadable': 'дата на ценнике не читается', 'code_unclear': 'артикул читается неуверенно',
     'code_unreadable': 'артикул не читается', 'code_conflict': 'артикул не совпадает с базой',
+    'abv_conflict': 'крепость на разных фото разная', 'abv_mismatch': 'крепость на ценнике отличается от базы',
     'code_name_conflict': 'артикул совпадает, а название нет', 'match_ambiguous': 'похожи несколько товаров из базы',
     'no_match': 'в базе нет такого товара', 'edge_partial': 'товар попал в кадр частично',
     'duplicate_suspect': 'возможный дубль с другого фото', 'low_resolution': 'мелко или размыто',
@@ -68,6 +71,11 @@ KIND_TEXT = {
 
 def money(v):
     return ('%.2f €' % float(v)).replace('.', ',') if _num(v) else '—'
+
+
+def pct(v):
+    """Крепость одной строкой: 40 → «40%», 37.5 → «37,5%»."""
+    return ('%g%%' % float(v)).replace('.', ',') if _num(v) else '—'
 
 
 def issue_text(issue):
@@ -84,7 +92,8 @@ def issue_text(issue):
         text = '%s: %s' % (label, note)
     alts = [v for key in ('alternatives', 'candidates') for v in (issue.get(key) or [])]
     if alts:
-        vals = [money(v) if kind.startswith('price') and _num(v) else str(v) for v in alts]
+        vals = [money(v) if kind.startswith('price') and _num(v) else pct(v) if kind.startswith('abv') and _num(v) else str(v)
+                for v in alts]
         text += ' (варианты: %s)' % ' / '.join(vals)
     return text
 
@@ -290,6 +299,15 @@ def _merge_items(first, it):
     for k in ('name', 'volume', 'code', 'category', 'country'):
         if not first.get(k) and it.get(k):
             first[k] = it[k]
+    a1, a2 = first.get('abv'), it.get('abv')
+    if _num(a2) and not any(isinstance(i, dict) and i.get('kind') == 'abv_conflict' for i in first.get('issues') or []):
+        if not _num(a1):                              # крепость с другого фото: пустую заполняем
+            first['abv'] = a2
+        elif abs(a1 - a2) > 0.05:                     # разошлась — не выбираем, а помечаем; ценник и цена при этом не затронуты
+            first.setdefault('issues', []).append({
+                'kind': 'abv_conflict', 'alternatives': [a1, a2],
+                'note': 'крепость этой позиции прочитана по-разному: %s и %s' % (pct(a1), pct(a2))})
+            first['abv'], first['confidence'] = None, min_conf(clean_conf(first.get('confidence')) or 'medium', 'medium')
     p1, p2 = first.get('price'), it.get('price')
     if _num(p2):
         if _num(p1) and abs(p1 - p2) > 0.004:
@@ -344,7 +362,8 @@ def build_proposal(extracted, snap, date=None):
         assessed.append({'it': it, 'best': best_p, 'verdict': verdict,
                          'notes': score_item(it, best_p)[1] if best_p else []})
         report['items'].append({
-            'name': it.get('name'), 'volume': it.get('volume'), 'price': it.get('price'), 'verdict': verdict,
+            'name': it.get('name'), 'volume': it.get('volume'), 'price': it.get('price'), 'abv': it.get('abv'),
+            'verdict': verdict,
             'candidates': [{'id': p['id'], 'name': p.get('name'), 'volume': p.get('volume'),
                             'price': p.get('price'), 'deleted': bool(p.get('deleted')), 'score': round(s, 3)}
                            for s, p in scored[:3] if s > 0]})
@@ -426,9 +445,21 @@ def build_proposal(extracted, snap, date=None):
         if code_ok and not prod.get('code'):
             changes['code'] = code_i
         fix = it.get('fix') if isinstance(it.get('fix'), dict) else {}
-        for k in ('name', 'volume', 'country'):
+        for k in ('name', 'volume', 'country', 'abv'):
             if fix.get(k) and fix[k] != prod.get(k):
                 changes[k] = fix[k]
+        # крепость из строки ценника: в базе её нет — дополнить; стоит другая — предложить с ценника,
+        # но с замечанием (уверенность не выше medium, галочка снята): ценник — истина, которую сверяют
+        abv_i = it.get('abv')
+        if _num(abv_i) and not fix.get('abv'):
+            base_abv = prod.get('abv')
+            if _num(base_abv) and abs(abv_i - base_abv) > 0.05:
+                gen.append({'kind': 'abv_mismatch', 'alternatives': [base_abv, abv_i],
+                            'note': '%s: на ценнике %s, в базе %s — сверьте по фото; галочка ставит крепость с ценника' % (
+                                KIND_TEXT['abv_mismatch'], pct(base_abv), pct(abv_i))})
+                changes['abv'] = abv_i
+            elif not _num(base_abv):                 # та же крепость — изменения нет, позиция уходит в «проверено»
+                changes['abv'] = abv_i
         # артикул совпал, а название заметно отличается — предложить имя с ценника/этикетки
         if 'code_name_conflict' in a['notes'] and str(it.get('name') or '').strip() and \
                 str(it['name']).strip() != str(prod.get('name') or '').strip():
@@ -478,6 +509,8 @@ def build_proposal(extracted, snap, date=None):
                 o[k] = str(it[k])[:80]
         if it.get('category') in cat_ids:
             o['category'] = it['category']
+        if _num(it.get('abv')):
+            o['abv'] = it['abv']
         if _num(it.get('price')) and it['price'] > 0:
             o['price'] = it['price']
         if digits(it.get('code')) and (it.get('code_confidence') or conf_it) == 'high':

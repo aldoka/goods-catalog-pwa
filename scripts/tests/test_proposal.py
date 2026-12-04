@@ -213,3 +213,49 @@ def test_cli_apply_encrypt(tmp_path, monkeypatch, capsys):
     env = json.load(open(enc_dir / 'catalog.enc'))
     assert cc.decrypt_catalog(env, 'секрет')['products'][0]['price'] == 33.5
     assert cc.resolve_password('@%s' % (tmp_path / 'pw.txt')) == 'секрет'
+
+
+# --- крепость (abv) -----------------------------------------------------------------
+
+def test_validate_abv(catalog):
+    errors, warnings = cp.validate({'version': 2, 'items': [
+        {'op': 'update', 'id': 'v1', 'abv': '40%'},
+        {'op': 'new', 'name': 'X', 'price': 5, 'abv': 0},
+        {'op': 'update', 'id': 'v2', 'abv': 97, 'confidence': 'low', 'accept': False},
+        {'op': 'update', 'id': 'v3', 'abv': True}]}, catalog)
+    bad = [e for e in errors if 'крепость должна быть числом' in e]
+    assert len(bad) == 3 and all('применить нельзя' in e for e in bad)
+    assert [w for w in warnings if 'крепость должна быть числом' in w] == ['Johnnie Walker Black Label (items[2]): крепость должна быть числом от 0.5 до 96 (97) — галочка снята']
+    assert cp.validate({'version': 2, 'items': [{'op': 'update', 'id': 'v1', 'abv': 37.5}, {'op': 'new', 'name': 'X', 'price': 5, 'abv': 0.5}]}, catalog) == ([], [])
+
+
+def test_apply_abv_for_update_restore_new(catalog):
+    prop = {'version': 2, 'created': '2026-12-05', 'items': [
+        {'op': 'update', 'id': 'v1', 'abv': 43, 'confidence': 'high'},
+        {'op': 'update', 'id': 'v2', 'abv': 40.0, 'confidence': 'high'},
+        {'op': 'restore', 'id': 'v7', 'price': 17.9, 'abv': 37.5, 'confidence': 'high'},
+        {'op': 'new', 'name': 'Jameson Irish Whiskey', 'category': 'whiskey', 'volume': '0.7 л', 'price': 21.9, 'abv': 40, 'confidence': 'high'},
+        {'op': 'price', 'id': 'v3', 'price': 31.5, 'confidence': 'high'},
+    ]}
+    new, log, stat = cp.apply_proposal(prop, catalog, sel())
+    v1, v2, v7, v3 = (by_id(new, i) for i in ('v1', 'v2', 'v7', 'v3'))
+    assert (v1['abv'], v1['abv_src'], isinstance(v1['abv'], int)) == (43, 'tag', True)
+    assert (v2['abv'], v2['abv_src'], isinstance(v2['abv'], int)) == (40, 'tag', True)      # 40.0 → целое число
+    assert (v7['abv'], v7['abv_src']) == (37.5, 'tag')
+    jameson = next(p for p in new['products'] if p['name'] == 'Jameson Irish Whiskey')
+    assert (jameson['abv'], jameson['abv_src']) == (40, 'tag')
+    assert 'abv' not in v3 and 'abv' not in by_id(catalog, 'v1')
+    assert any('Jack Daniel' in l and 'abv' in l for l in log) and cc.validate_catalog(new) == []
+
+
+def test_report_shows_abv(catalog):
+    catalog['products'][0]['abv'] = 40
+    catalog['products'][2]['abv'] = 40
+    prop = {'version': 2, 'items': [
+        {'op': 'update', 'id': 'v1', 'abv': 43, 'confidence': 'high'},
+        {'op': 'update', 'id': 'v2', 'abv': 40, 'confidence': 'high'},            # в базе не было — «— → 40%»
+        {'op': 'update', 'id': 'v3', 'abv': 40, 'confidence': 'high'},            # поле без изменения не показывается
+        {'op': 'new', 'name': 'Jameson Irish Whiskey', 'price': 21.9, 'abv': 37.5, 'confidence': 'high'}]}
+    text = cp.build_report(prop, catalog)
+    assert 'крепость: 40% → 43%' in text and 'крепость: — → 40%' in text and 'крепость: 37,5%' in text
+    assert text.count('крепость:') == 3

@@ -42,6 +42,7 @@
 | `issues[]` | `[{kind, note, bbox?, alternatives?, candidates?}]` — что вызывает сомнение |
 | `evidence[]` | `[{photo, bbox?, price_bbox?, partial?, image?}]` — откуда взято; `image` — data-URI карточки-пояснения (только `data:image/(jpeg|png|webp);base64`) |
 | `old_price` | прежняя цена — чтобы приложение показало «было → стало» |
+| `abv` | крепость с ценника (% об., число от 0,5 до 96: `40`, `37.5`) — для `new`, `update` и `restore`; при применении записывается числом и получает `abv_src: "tag"`. Некорректное значение у отмеченной операции — ошибка, у снятой — предупреждение |
 
 ```json
 {"op": "new", "id": "jameson-irish-whiskey", "name": "Jameson Irish Whiskey", "category": "whiskey",
@@ -56,7 +57,10 @@
              "alternatives": [37.9, 32.9], "bbox": [640, 880, 820, 950]}],
  "evidence": [{"photo": "IMG_2043.jpg", "bbox": [420, 700, 620, 980], "price_bbox": [640, 880, 820, 950]}]}
 
-{"op": "update", "id": "v9", "code": "7100001", "confidence": "high"}
+{"op": "update", "id": "v9", "code": "7100001", "abv": 40, "confidence": "high"}
+
+{"op": "update", "id": "v10", "abv": 43, "confidence": "medium", "accept": false,
+ "issues": [{"kind": "abv_mismatch", "alternatives": [40, 43], "note": "крепость на ценнике отличается от базы: на ценнике 43%, в базе 40%"}]}
 
 {"op": "update", "id": "v4", "confidence": "medium", "accept": false,
  "issues": [{"kind": "match_ambiguous", "candidates": ["v3"], "note": "похоже на Chivas 18, но близок также: Chivas 12 (0.7 л)"}]}
@@ -72,7 +76,7 @@
 |---|---|
 | `new` | добавляет товар (id сохраняется, если свободен); без положительной цены — пропускается |
 | `price` | меняет цену, ставит дату «проверено» |
-| `update` | меняет только перечисленные поля (`name`, `volume`, `country`, `code`, `category`, `price`, `img`); **без полей — лишь подтверждает товар и обновляет дату «проверено»** |
+| `update` | меняет только перечисленные поля (`name`, `volume`, `country`, `code`, `category`, `price`, `img`, `abv`); **без полей — лишь подтверждает товар и обновляет дату «проверено»** |
 | `restore` | снимает пометку «удалён», применяет поля, ставит дату «проверено» |
 | `remove` | мягкое удаление: товар скрывается, остаётся в «Удалённых позициях» |
 | `seen.ids` | только дата «проверено» для перечисленных |

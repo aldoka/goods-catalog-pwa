@@ -12,12 +12,13 @@
 
 Что делает:
 - нормализует позиции: недостающие поля — значениями по умолчанию (price_raw "", currency EUR, code null,
-  code_confidence low, category null, issues [], evidence []);
+  code_confidence low, category null, abv null, issues [], evidence []);
 - объём из конца названия → volume (если поле пусто) или убирается (если продублирован полем):
   «Mozart Chocolate 0.5 л» + volume «0.5 л» → «Mozart Chocolate»;
 - склеивает одинаковые товары с разных фото: сначала по артикулу (code — одинаковые 7 цифр → одна
   позиция: свидетельства и замечания складываются; разные цены → duplicate_price_conflict, цена null,
-  confidence low), затем по названию + объёму, как catalog_match.py (cm._dedup);
+  confidence low), затем по названию + объёму, как catalog_match.py (cm._dedup); крепость (abv) из строки
+  ценника при слиянии заполняет пустую, а расхождение превращается в abv_conflict (cm._merge_items);
 - created — дата СЪЁМКИ из EXIF (DateTimeOriginal) самого позднего фото, если не задано --created;
   дата запуска здесь была бы ошибкой: по created ставится «проверено по фото»;
 - проверяет результат: ошибки (ОШИБКА, код выхода 1) и предупреждения (ПРЕДУПРЕЖДЕНИЕ).
@@ -50,8 +51,9 @@ CODE_RE = re.compile(r'^\d{7}$')
 KINDS = {'price_unclear', 'price_unknown', 'price_invalid', 'name_unclear', 'name_unknown',
          'volume_unclear', 'volume_unknown', 'tag_ambiguous', 'tag_date_unreadable',
          'code_unclear', 'code_unreadable', 'edge_partial', 'duplicate_suspect',
-         'duplicate_price_conflict', 'low_resolution', 'glare', 'occlusion', 'currency',
+         'duplicate_price_conflict', 'abv_conflict', 'low_resolution', 'glare', 'occlusion', 'currency',
          'price_conflict', 'price_ocr_uncertain'}
+ABV_MIN, ABV_MAX = 0.5, 96             # крепость (% об.) — число в этих пределах или null
 CATS = {'vodka', 'vodka_premium', 'gin', 'rum', 'liqueurs', 'vermouth', 'whiskey', 'cognac', 'brandy',
         'tequila', 'sparkling', 'wine', 'other'}
 CAT_FIX = {'liqueur': 'liqueurs'}      # опечатки, которые чиним молча
@@ -83,6 +85,7 @@ def norm_item(it, photo=None):
     """Позиция со всеми полями формата extracted.json (недостающие — по умолчанию)."""
     it = dict(it)
     it.setdefault('volume', None)
+    it.setdefault('abv', None)
     it.setdefault('price_raw', '')
     it.setdefault('currency', 'EUR')
     it['code'] = it.get('code') or None
@@ -257,7 +260,7 @@ def validate(obj, allowed_photos, taken, processed=(), partial=False):
     processed — фото этой партии (по ним — «нет ни одной позиции»);
     taken — {фото: дата съёмки}; partial — файл одного сабагента: created/source/photos ещё не заполнены."""
     err, warn = [], []
-    stats = {'items': 0, 'high': 0, 'medium': 0, 'low': 0, 'no_price': 0, 'with_code': 0}
+    stats = {'items': 0, 'high': 0, 'medium': 0, 'low': 0, 'no_price': 0, 'with_code': 0, 'with_abv': 0}
     if not isinstance(obj, dict):
         return ['файл — не объект JSON'], warn, stats
     for k in (() if partial else ('created', 'source', 'photos', 'items')):
@@ -292,6 +295,11 @@ def validate(obj, allowed_photos, taken, processed=(), partial=False):
         price = it.get('price')
         if price is not None and (isinstance(price, bool) or not isinstance(price, (int, float)) or price <= 0):
             err.append('%s: цена должна быть положительным числом или null, а не %r' % (tag, price))
+        abv = it.get('abv')
+        if abv is not None and (isinstance(abv, bool) or not isinstance(abv, (int, float)) or not ABV_MIN <= abv <= ABV_MAX):
+            err.append('%s: крепость abv должна быть числом от %s до %s или null, а не %r' % (tag, ABV_MIN, ABV_MAX, abv))
+        elif abv is not None:
+            stats['with_abv'] += 1
         issues = it.get('issues') if isinstance(it.get('issues'), list) else []
         if not isinstance(it.get('issues'), list):
             err.append('%s: issues должен быть списком' % tag)
@@ -384,8 +392,9 @@ def validate(obj, allowed_photos, taken, processed=(), partial=False):
 
 
 def print_report(err, warn, stats):
-    print('Позиций %d · high %d · medium %d · low %d · без цены %d · с артикулом %d' % (
-        stats['items'], stats['high'], stats['medium'], stats['low'], stats['no_price'], stats['with_code']))
+    print('Позиций %d · high %d · medium %d · low %d · без цены %d · с артикулом %d · с крепостью %d' % (
+        stats['items'], stats['high'], stats['medium'], stats['low'], stats['no_price'], stats['with_code'],
+        stats.get('with_abv', 0)))
     for w in warn:
         print('ПРЕДУПРЕЖДЕНИЕ: %s' % w)
     for e in err:

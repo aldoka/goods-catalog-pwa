@@ -22,6 +22,8 @@
   --no-seen          не обновлять дату проверки (блок seen)
 Без -o apply только показывает результат (dry-run). Если файл -o существует —
 сначала сохраняется .bak. Никаких коммитов и push скрипт не делает.
+Крепость (abv, % об.) — отдельное поле операции new/restore/update: число от 0,5 до 96;
+при применении записывается числом и получает abv_src: "tag" (она приходит с ценника).
 """
 import argparse
 import base64
@@ -43,6 +45,7 @@ OP_TITLE = {'new': 'Новые', 'restore': 'Восстановить из уд�
 CONF_RANK = {'high': 2, 'medium': 1, 'low': 0}
 CONF_MARK = {'high': 'надёжно', 'medium': 'проверьте', 'low': 'нечитаемо'}
 EDIT_FIELDS = ('name', 'volume', 'country', 'code')
+ABV_MIN, ABV_MAX = 0.5, 96             # крепость (% об.) в предложении
 DATA_URI_RE = re.compile(r'^data:image/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$', re.S)
 MAX_IMG = 600 * 1024
 MAX_ITEMS = 400
@@ -67,6 +70,20 @@ def _num(v):
 
 def money(v):
     return ('%.2f' % float(v)).replace('.', ',') + ' €' if _num(v) else '—'
+
+
+def valid_abv(v):
+    return _num(v) and ABV_MIN <= v <= ABV_MAX
+
+
+def abv_value(v):
+    """Крепость числом в формате каталога: целая — целым (40), дробная — с одним знаком (37.5)."""
+    v = float(v)
+    return int(v) if v.is_integer() else round(v, 1)
+
+
+def pct(v):
+    return ('%g%%' % float(v)).replace('.', ',') if _num(v) else '—'
 
 
 def index_of(catalog):
@@ -179,6 +196,9 @@ def validate(prop, catalog):
         for k in EDIT_FIELDS:
             if it.get(k) is not None and not isinstance(it[k], (str, int)):
                 errors.append('%s: поле %s — не строка (%r)' % (label, k, it[k]))
+        if it.get('abv') is not None and not valid_abv(it['abv']):
+            msg = '%s: крепость должна быть числом от %s до %s (%r)' % (label, ABV_MIN, ABV_MAX, it['abv'])
+            (errors if is_accepted(it) else warnings).append(msg + (' — применить нельзя' if is_accepted(it) else ' — галочка снята'))
         for i in (it.get('issues') if isinstance(it.get('issues'), list) else []):
             if not isinstance(i, dict) or not i.get('kind'):
                 errors.append('%s: issues должен быть списком объектов с kind' % label)
@@ -260,6 +280,8 @@ def apply_proposal(prop, catalog, sel, date=None):
                 p[k] = str(it[k]).strip()
         if it.get('category') in cats:
             p['category'] = it['category']
+        if valid_abv(it.get('abv')):                 # число, не строка: EDIT_FIELDS пишет строки
+            p['abv'], p['abv_src'] = abv_value(it['abv']), 'tag'
         if it.get('img'):
             p['img'] = it['img']
         if _num(it.get('price')) and it['price'] > 0:
@@ -301,7 +323,7 @@ def apply_proposal(prop, catalog, sel, date=None):
                 p['price'], p['seen_at'] = round(float(it['price']), 2), date
                 log.append('~ цена %s: %s → %s' % (p.get('name'), money(old), money(p['price'])))
             else:
-                changed = [k for k in EDIT_FIELDS + ('category', 'price') if it.get(k) not in (None, '') and str(it.get(k)) != str(p.get(k))]
+                changed = [k for k in EDIT_FIELDS + ('category', 'price', 'abv') if it.get(k) not in (None, '') and str(it.get(k)) != str(p.get(k))]
                 edit_fields(p, it)
                 p['seen_at'] = date
                 log.append('✎ правка %s: %s' % (p.get('name'), ', '.join(changed) or 'дата проверки'))
@@ -347,6 +369,8 @@ def describe(it, catalog):
     if op == 'new':
         parts.append(money(it.get('price')))
         parts += [str(it.get(k)) for k in ('volume', 'country') if it.get(k)]
+        if valid_abv(it.get('abv')):
+            parts.append('крепость: %s' % pct(it['abv']))
     elif op == 'price':
         parts.append('%s → %s' % (money(it.get('old_price', t.get('price'))), money(it.get('price'))))
     elif op == 'remove':
@@ -355,6 +379,8 @@ def describe(it, catalog):
         if _num(it.get('price')) and str(it.get('price')) != str(t.get('price')):
             parts.append('%s → %s' % (money(t.get('price')), money(it['price'])))
         parts += ['%s: %s → %s' % (k, t.get(k) or '—', it[k]) for k in EDIT_FIELDS if it.get(k) and str(it[k]) != str(t.get(k))]
+        if valid_abv(it.get('abv')) and (not _num(t.get('abv')) or abs(t['abv'] - it['abv']) > 0.05):
+            parts.append('крепость: %s → %s' % (pct(t.get('abv')), pct(it['abv'])))
         if it.get('category') and it['category'] != t.get('category'):
             parts.append('категория: %s' % it['category'])
         if not parts and op == 'update':

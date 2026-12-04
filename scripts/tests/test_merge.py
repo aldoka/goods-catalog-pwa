@@ -266,3 +266,28 @@ def test_merged_output_feeds_catalog_match(tmp_path):
     f2 = write_items(tmp_path, B, [item('Grey Goose', 32.9, B, code='7654321', category='vodka', volume='1 л')])
     code, out = run(tmp_path, [f1, f2])
     assert code == 0 and cm._dedup(out['items'])[0]['code'] == '7654321'
+
+
+# --- крепость из строки ценника ------------------------------------------------------
+
+def test_abv_default_fill_and_conflict(tmp_path):
+    f1 = write_items(tmp_path, A, [item('Jose Cuervo Especial', 39.0, A, code='2133356')])
+    code, out = run(tmp_path, [f1])
+    assert code == 0 and out['items'][0]['abv'] is None                        # значения по умолчанию
+    f2 = write_items(tmp_path, B, [item('Jose Cuervo Especial', 39.0, B, code='2133356', abv=38)])
+    f3 = write_items(tmp_path, 'IMG_0291.JPG', [item('Jose Cuervo Especial', 39.0, 'IMG_0291.JPG', code='2133356', abv=40)])
+    _, out = run(tmp_path, [f1, f2])
+    assert out['items'][0]['abv'] == 38 and not out['items'][0]['issues']     # пустая крепость заполняется чтением с другого фото
+    code, out = run(tmp_path, [f1, f2, f3])
+    assert code == 0 and out['items'][0]['abv'] is None and out['items'][0]['confidence'] == 'medium'
+    conflict = [i for i in out['items'][0]['issues'] if i['kind'] == 'abv_conflict'][0]
+    assert conflict['alternatives'] == [38, 40] and 'abv_conflict' in em.KINDS and '38%' in conflict['note']
+    err, _, stats = em.validate(out, {A, B, 'IMG_0291.JPG'}, {A: '2026-11-17'})
+    assert not err and stats['with_abv'] == 0                                   # конфликтная крепость в позиции не остаётся
+
+
+def test_validate_abv():
+    assert sum('крепость abv должна быть числом' in e for e in errs(good(abv='40%'), good(name='B', abv=0),
+                                                                  good(name='C', abv=97), good(name='D', abv=True)).split(' | ')) == 4
+    e, w, s = check([good(abv=37.5)])
+    assert not e and s['with_abv'] == 1

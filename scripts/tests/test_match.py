@@ -310,3 +310,63 @@ def test_unknown_category_does_not_crash(snap):
     assert ops(prop, 'remove') == []
     prop2, _ = run(snap, [item("Jack Daniel's Tennessee Whiskey", '0.7 л', 31.5)], {'complete': True})
     assert 'v9' not in [o['id'] for o in ops(prop2, 'remove')]               # по ней удаления не предлагаются
+
+
+# --- крепость из строки ценника ------------------------------------------------------
+
+def test_new_item_carries_abv(snap):
+    new = ops(run(snap, [item('Jameson Irish Whiskey', '0.7 л', 21.9, abv=40)])[0], 'new')[0]
+    assert new['abv'] == 40 and new['accept'] is True
+    assert ops(run(snap, [item('Jameson Irish Whiskey', '0.7 л', 21.9, abv=37.5)])[0], 'new')[0]['abv'] == 37.5
+    assert 'abv' not in ops(run(snap, [item('Jameson Irish Whiskey', '0.7 л', 21.9)])[0], 'new')[0]
+
+
+def test_matched_item_fills_missing_abv(snap):
+    """В базе крепости нет — операция update с abv, надёжная и отмеченная."""
+    prop, rep = run(snap, [item('Chivas Regal 12', '0.7 л', 30.5, abv=40)], {'complete': True})
+    upd = ops(prop, 'update')[0]
+    assert (upd['id'], upd['abv'], upd['confidence'], upd['accept']) == ('v3', 40, 'high', True)
+    assert not upd.get('issues') and not prop.get('seen')                    # есть изменение — в «проверено без изменений» не попадает
+    assert rep['items'][0]['abv'] == 40
+    assert ops(run(snap, [item('Bacardi Carta Blanca', '1 л', 17.9, abv=37.5)], {'complete': True})[0], 'restore')[0]['abv'] == 37.5
+
+
+def test_abv_mismatch_is_flagged_and_unchecked(snap):
+    """В базе 40%, на ценнике 43%: операция несёт крепость с ценника, но уверенность не выше medium и галочка снята —
+    так же, как у volume_mismatch и code_conflict."""
+    snap['products'][4]['abv'] = 40                         # v5 Absolut Vodka 1 л
+    prop, _ = run(snap, [item('Absolut Vodka', '1 л', 15.9, abv=43)], {'complete': True})
+    upd = ops(prop, 'update')[0]
+    assert (upd['id'], upd['abv'], upd['confidence'], upd['accept']) == ('v5', 43, 'medium', False)
+    m = [i for i in upd['issues'] if i['kind'] == 'abv_mismatch']
+    assert len(m) == 1 and m[0]['alternatives'] == [40, 43] and '40%' in m[0]['note'] and '43%' in m[0]['note']
+    assert cm.issue_text(m[0]).endswith('(варианты: 40% / 43%)')
+    assert not prop.get('seen') and prop['summary']['update'] == 1
+    prop, _ = run(snap, [item('Absolut Vodka', '1 л', 15.9, abv=40)], {'complete': True})     # та же крепость — без изменений
+    assert 'v5' in prop['seen']['ids'] and not ops(prop, 'update')
+    prop, _ = run(snap, [item('Absolut Vodka', '1 л', 15.9, abv=43, fix={'abv': 41})], {'complete': True})
+    upd = ops(prop, 'update')[0]
+    assert (upd['abv'], upd['accept']) == (41, True) and not upd.get('issues')                          # решил агент — без замечания
+
+
+def test_merge_items_abv_fill_and_conflict():
+    first = {'name': 'A', 'volume': '1 л', 'price': 15.9, 'confidence': 'high', 'issues': [], 'abv': None}
+    cm._merge_items(first, {'name': 'A', 'volume': '1 л', 'price': 15.9, 'confidence': 'high', 'abv': 40})
+    assert first['abv'] == 40 and first['confidence'] == 'high' and not first['issues']
+    cm._merge_items(first, {'name': 'A', 'volume': '1 л', 'price': 15.9, 'confidence': 'high', 'abv': 43})
+    assert first['abv'] is None and first['confidence'] == 'medium' and first['price'] == 15.9
+    conflict = first['issues'][0]
+    assert conflict['kind'] == 'abv_conflict' and conflict['alternatives'] == [40, 43]
+    cm._merge_items(first, {'name': 'A', 'volume': '1 л', 'price': 15.9, 'confidence': 'low', 'abv': 43})
+    assert first['abv'] is None and first['confidence'] == 'medium'            # уверенность не выше medium, ниже не падает
+    assert sum(1 for i in first['issues'] if i['kind'] == 'abv_conflict') == 1    # третье чтение конфликта не удваивает
+    for kind in ('abv_conflict', 'abv_mismatch'):
+        assert kind in cm.KIND_TEXT
+
+
+def test_abv_conflict_across_photos_reaches_proposal(snap):
+    prop, _ = run(snap, [item('Chivas Regal 12', '0.7 л', 30.5, abv=40), item('Chivas Regal 12', '0.7 л', 30.5, abv=43)],
+                  {'complete': True})
+    upd = ops(prop, 'update')[0]
+    assert (upd['id'], upd['confidence'], upd['accept']) == ('v3', 'medium', False) and 'abv' not in upd
+    assert 'abv_conflict' in [i['kind'] for i in upd['issues']] and 'цена' not in upd['issues'][-1]['note']

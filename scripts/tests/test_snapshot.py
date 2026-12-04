@@ -97,3 +97,11 @@ def test_cli_snapshot(tmp_path, catalog):
     assert json.load(open(tmp_path / 'snap.json'))['version'] == 2
     r = run('catalog_snapshot.py', os.path.join(ROOT, 'data.js'), '--stdout')
     assert r.returncode == 0 and '"version": 2' in r.stdout and '"img"' not in r.stdout
+
+
+def test_snapshot_abv_only_when_numeric(catalog):
+    catalog['products'][4]['abv'] = 40
+    catalog['products'][5]['abv'] = '43%'
+    snap = cs.build_snapshot(catalog, '2026-12-02')
+    assert next(p for p in snap['products'] if p['id'] == 'v5')['abv'] == 40
+    assert 'abv' not in next(p for p in snap['products'] if p['id'] == 'v6')

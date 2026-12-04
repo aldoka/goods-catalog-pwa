@@ -10,7 +10,8 @@
 (по умолчанию из папки берётся data.js; с --from-enc — catalog.enc, нужен пароль).
 
 Снимок компактный: без фото и служебных полей, но с id, удалёнными товарами
-(deleted) и датой проверки (seen_at) — по нему агент сопоставляет товары с фото.
+(deleted), датой проверки (seen_at) и крепостью (abv, если заполнена) — по нему агент
+сопоставляет товары с фото и видит, у каких позиций крепость уже известна.
 Такой же файл отдаёт само приложение (☰ → «Снимок для ассистента») — в него
 входят и локальные правки с телефона.
 """
@@ -37,6 +38,8 @@ def build_snapshot(catalog, taken_at=None):
         for k in ('volume', 'country'):
             if p.get(k):
                 o[k] = p[k]
+        if isinstance(p.get('abv'), (int, float)) and not isinstance(p.get('abv'), bool):
+            o['abv'] = p['abv']
         price = p.get('price')
         if isinstance(price, (int, float)) and not isinstance(price, bool):
             o['price'] = price
