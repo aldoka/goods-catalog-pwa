@@ -42,6 +42,7 @@ LOOK_SIM = 0.50                                 # новый товар с та�
 STOP = {'the', 'of', 'and', 'de', 'la', 'le', 'di', 'da', 'a', 'an', 'y', 'и', 'в', 'во', 'с', 'со', 'к', 'на'}
 AGE_UNITS = {'лет', 'года', 'год', 'yo', 'years', 'year', 'old', 'ans', 'anos'}
 VOL_RE = re.compile(r'(\d+(?:[.,]\d+)?)\s*(мл|ml|cl|кл|л|l|лт|lt)\b', re.I)
+PACK_RE = re.compile(r'(\d+)\s*[x×х]\s*(\d+(?:[.,]\d+)?)\s*(мл|ml|cl|кл|л|l|лт|lt)\b', re.I)   # набор «2x1 л»
 TRANSLIT = dict(zip('абвгдеёжзийклмнопрстуфхцчшщъыьэюя',
                     ['a', 'b', 'v', 'g', 'd', 'e', 'e', 'zh', 'z', 'i', 'i', 'k', 'l', 'm', 'n', 'o', 'p',
                      'r', 's', 't', 'u', 'f', 'kh', 'ts', 'ch', 'sh', 'shch', '', 'y', '', 'e', 'yu', 'ya']))
@@ -106,14 +107,15 @@ def normalize_name(s):
     s = unicodedata.normalize('NFKD', str(s or '').lower())
     s = ''.join(ch for ch in s if not unicodedata.combining(ch))
     s = re.sub(r'[\u2019\'`]', '', s)                     # jack daniel's → jack daniels
-    s = re.sub(r'\d+(?:[.,]\d+)?\s*(мл|ml|cl|кл|л|l|лт|lt)\b', ' ', s)   # объём внутри названия: 0.7l, 700 ml
+    s = re.sub(r'(?:\d+\s*[x×х]\s*)?\d+(?:[.,]\d+)?\s*(мл|ml|cl|кл|л|l|лт|lt)\b', ' ', s)   # объём внутри названия: 0.7l, 700 ml, «2x1 л» целиком
     s = re.sub(r'\b\d+[.,]\d+\b', ' ', s)                 # десятичное число без единицы: 0,7
     s = re.sub(r'[^a-zа-я0-9]+', ' ', s)
     return ' '.join(t for t in s.split() if t not in STOP and t not in AGE_UNITS)
 
 
 def volume_ml(s):
-    """Объём в миллилитрах: '0,7 л' / '70cl' / '700 ml' → 700; не распознан → None."""
+    """Объём одной бутылки в миллилитрах: '0,7 л' / '70cl' / '700 ml' → 700; не распознан → None.
+    У набора («2x1 л») — объём одной бутылки; число бутылок различает volume_key."""
     m = VOL_RE.search(str(s or '').lower().replace(',', '.'))
     if not m:
         return None
@@ -123,6 +125,24 @@ def volume_ml(s):
     if unit in ('cl', 'кл'):
         return round(n * 10)
     return round(n)
+
+
+def volume_key(s):
+    """Объём к сравнению: (миллилитры одной бутылки, бутылок в наборе) — «0,7 л» → (700, 1), «2x1 л» → (1000, 2).
+    Набор и одиночная бутылка того же объёма дают разные ключи; не распознан → None."""
+    s = str(s or '').lower().replace(',', '.')
+    pack = PACK_RE.search(s)
+    m = pack or VOL_RE.search(s)
+    if not m:
+        return None
+    n, unit = float(m.group(2 if pack else 1)), m.group(3 if pack else 2).lower()
+    if unit in ('л', 'l', 'лт', 'lt'):
+        ml = n * 1000
+    elif unit in ('cl', 'кл'):
+        ml = n * 10
+    else:
+        ml = n
+    return round(ml), int(pack.group(1)) if pack else 1
 
 
 def ages(norm_name):
@@ -279,8 +299,8 @@ def score_item(item, prod):
         notes.append('age_mismatch')
     elif bool(ai) != bool(ap):
         s *= 0.93
-    vi, vp = volume_ml(item.get('volume')), volume_ml(prod.get('volume'))
-    if vi is not None and vp is not None and abs(vi - vp) > 1:
+    vi, vp = volume_key(item.get('volume')), volume_key(prod.get('volume'))
+    if vi is not None and vp is not None and vi != vp:
         s *= 0.72
         notes.append('volume_mismatch')
     if item.get('category') and prod.get('category') and item['category'] != prod['category']:
@@ -310,7 +330,7 @@ def _variant_apart(same, new):
     else:
         other = new if sure_same else same
     ta, tb = (set(name_key(r['it'].get('name')).split()) for r in (same, new))
-    va, vb = (volume_ml(r['it'].get('volume')) for r in (same, new))
+    va, vb = (volume_key(r['it'].get('volume')) for r in (same, new))
     diff_name = bool(ta) and bool(tb) and ta != tb and (ta < tb or tb < ta)
     diff_vol = va is not None and vb is not None and va != vb
     if (diff_name and (sure_same or sure_new)) or diff_vol:
@@ -326,7 +346,7 @@ def _dedup(items):
     for it in items:
         if not isinstance(it, dict):
             continue
-        key = (name_key(it.get('name')), volume_ml(it.get('volume')))
+        key = (name_key(it.get('name')), volume_key(it.get('volume')))
         first = index.get(key) if key[0] else None
         if first is None:
             out.append(dict(it))
@@ -585,6 +605,9 @@ def build_proposal(extracted, snap, date=None):
         for k in ('name', 'volume', 'country', 'abv'):
             if fix.get(k) and fix[k] != prod.get(k):
                 changes[k] = fix[k]
+        # в базе объём не указан, а с ценника прочитан надёжно — правка его несёт (как артикул выше)
+        if not fix.get('volume') and not prod.get('volume') and _reliable(it, 'volume'):
+            changes['volume'] = str(it['volume']).strip()
         # крепость из строки ценника: в базе её нет — дополнить; стоит другая — предложить с ценника,
         # но с замечанием (уверенность не выше medium, галочка снята): ценник — истина, которую сверяют
         abv_i = it.get('abv')
@@ -671,7 +694,7 @@ def build_proposal(extracted, snap, date=None):
         near = lookalikes(it)
         if near:
             top = near[0][1]
-            vi, vp = volume_ml(it.get('volume')), volume_ml(top.get('volume'))
+            vi, vp = volume_key(it.get('volume')), volume_key(top.get('volume'))
             same_vol = vi is None or vp is None or vi == vp
             gen.append({'kind': 'duplicate_suspect', 'candidates': [p['id'] for _, p in near],
                         'note': 'похож на товар базы без надёжного совпадения «%s» (%s): та же цена %s, %s — '

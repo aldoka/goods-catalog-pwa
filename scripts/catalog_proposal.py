@@ -40,7 +40,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import catalog_common as cc
 from catalog_match import (HIGH as DUP_SIM, LOOK_SIM, code7, issue_text, name_key, name_similarity, normalize_name,
-                           suggest_id, valid_bbox, volume_ml)
+                           suggest_id, valid_bbox, volume_key, volume_ml)
 
 OPS = ('new', 'restore', 'price', 'update', 'remove')
 OP_TITLE = {'new': 'Новые', 'restore': 'Восстановить из удалённых', 'price': 'Изменения цены',
@@ -101,9 +101,9 @@ def resolve_target(it, catalog):
         return idx[pid]
     if not it.get('name'):
         return None
-    name, vol = name_key(it.get('name')), volume_ml(it.get('volume'))
+    name, vol = name_key(it.get('name')), volume_key(it.get('volume'))
     hits = [p for p in catalog.get('products', []) if p.get('id') and name_key(p.get('name')) == name
-            and (vol is None or volume_ml(p.get('volume')) in (None, vol))]
+            and (vol is None or volume_key(p.get('volume')) in (None, vol))]
     return hits[0] if len(hits) == 1 else None
 
 
@@ -111,7 +111,7 @@ def duplicate_of(it, products):
     """Товар каталога, которым является «новый» товар, и почему (или None): совпадает 7-значный артикул, либо
     название (кириллица и латиница — одно и то же) при том же объёме, либо название похоже не меньше чем на DUP_SIM.
     Разные артикулы — разные товары, названия дальше не сравниваются."""
-    vi, ci = volume_ml(it.get('volume')), code7(it.get('code'))
+    vi, ci = volume_key(it.get('volume')), code7(it.get('code'))
     best = None
     for p in products:
         if not isinstance(p, dict) or not p.get('id'):
@@ -122,7 +122,7 @@ def duplicate_of(it, products):
                 return p, 'артикул %s' % ci
             continue
         a, b = name_key(it.get('name')), name_key(p.get('name'))
-        vp = volume_ml(p.get('volume'))
+        vp = volume_key(p.get('volume'))
         if not (vi is None or vp is None or vi == vp):
             continue
         if a and a == b:

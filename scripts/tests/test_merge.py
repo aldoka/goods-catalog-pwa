@@ -97,6 +97,16 @@ def test_merge_by_name_and_volume_without_code(tmp_path):
     assert out['items'][0]['confidence'] == 'low'
 
 
+def test_set_is_not_merged_with_bottle_of_same_name(tmp_path):
+    """Набор «2x1 л» — не бутылка «1 л», хотя названия одинаковы: цены 61,00 и 28,00 остаются у своих позиций."""
+    f1 = write_items(tmp_path, A, [item("Jack Daniel's Old No. 7", 61.0, A, code='9000001', volume='2x1 л')])
+    f2 = write_items(tmp_path, B, [item("Jack Daniel's Old No. 7", 28.0, B, code='9000002', volume='1 л')])
+    code, out = run(tmp_path, [f1, f2])
+    assert code == 0 and len(out['items']) == 2
+    assert sorted(i['price'] for i in out['items']) == [28.0, 61.0]
+    assert not any(i['kind'] == 'duplicate_price_conflict' for it in out['items'] for i in it['issues'])
+
+
 def test_code_and_name_chains_merge_into_one(tmp_path):
     f1 = write_items(tmp_path, A, [item('Sierra Lime', 15.0, A, code='2120569')])
     f2 = write_items(tmp_path, B, [item('Sierra Lime Tequila', 15.0, B, code='2120569')])
@@ -117,6 +127,14 @@ def test_volume_tail_moved_to_volume_or_stripped(tmp_path):
     assert by['Mozart Cream']['volume'] == '1 л'
     assert by['Minttu']['volume'] == '50мл'
     assert code == 0
+
+
+def test_volume_tail_of_set_moves_whole_tail(tmp_path):
+    """Хвост «2x1 л» уходит в volume целиком: объём несёт число бутылок, в названии огрызка «2x» не остаётся."""
+    f1 = write_items(tmp_path, A, [item('Набор водки Danzka 40% 2x1 л', 23.5, A, volume=None)])
+    code, out = run(tmp_path, [f1])
+    it = out['items'][0]
+    assert code == 0 and it['name'] == 'Набор водки Danzka 40%' and it['volume'] == '2x1 л'
 
 
 # --- created из EXIF --------------------------------------------------------------------------------
@@ -169,6 +187,16 @@ def check(items, taken=None, allowed=None, created='2026-11-17'):
 def errs(*items, **kw):
     e, w, s = check(list(items), **kw)
     return ' | '.join(e)
+
+
+
+def test_validate_long_names_are_not_confused():
+    """Разные позиции, названия которых одинаковы в первых сорока знаках («…рецепт» и «…рецепт (декор. кожей)»),
+    с разными артикулами — проверка не требует их склеивать; один артикул у разных названий — по-прежнему ошибка."""
+    a = good(name='Водка «Брест-Литовск» Классический рецепт', volume='1 л', code='1100558', code_confidence='high')
+    b = good(name='Водка «Брест-Литовск» Классический рецепт (декор. кожей)', volume='1 л', code='1100502', code_confidence='high')
+    assert 'артикул' not in errs(a, b)
+    assert 'уже использован' in errs(a, good(name='Другая водка', volume='1 л', code='1100558', code_confidence='high'))
 
 
 def test_validate_errors():

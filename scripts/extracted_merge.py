@@ -14,7 +14,8 @@
 - нормализует позиции: недостающие поля — значениями по умолчанию (price_raw "", currency EUR, code null,
   code_confidence low, category null, abv null, issues [], evidence []);
 - объём из конца названия → volume (если поле пусто) или убирается (если продублирован полем):
-  «Mozart Chocolate 0.5 л» + volume «0.5 л» → «Mozart Chocolate»;
+  «Mozart Chocolate 0.5 л» + volume «0.5 л» → «Mozart Chocolate»; набор читается целиком:
+  «Набор водки Danzka 40% 2x1 л» → volume «2x1 л» (2 × 1000 мл, не равно бутылке 1 л);
 - склеивает одинаковые товары с разных фото: сначала по артикулу (code — одинаковые 7 цифр → одна
   позиция: свидетельства складываются; разные цены → duplicate_price_conflict, цена null,
   confidence low), затем по названию + объёму, как catalog_match.py (cm._dedup); крепость (abv) из строки
@@ -52,7 +53,7 @@ import catalog_common as cc  # noqa: E402
 import catalog_match as cm  # noqa: E402
 import photo_exif  # noqa: E402
 
-VOL_TAIL = re.compile(r'\s*\d+(?:[.,]\d+)?\s*(мл|л|ml|cl|l)\s*$', re.I)
+VOL_TAIL = re.compile(r'\s*(?:\d+\s*[x×х]\s*)?\d+(?:[.,]\d+)?\s*(мл|л|ml|cl|l)\s*$', re.I)
 CODE_RE = re.compile(r'^\d{7}$')
 KINDS = {'price_unclear', 'price_unknown', 'price_invalid', 'name_unclear', 'name_unknown',
          'volume_unclear', 'volume_unknown', 'tag_ambiguous', 'tag_date_unreadable',
@@ -243,7 +244,7 @@ def merge_by_code(items):
             out.append(it)
             continue
         a, b = cm.normalize_name(first.get('name')), cm.normalize_name(it.get('name'))
-        va, vb = cm.volume_ml(first.get('volume')), cm.volume_ml(it.get('volume'))
+        va, vb = cm.volume_key(first.get('volume')), cm.volume_key(it.get('volume'))
         same_name = a == b or (a and b and cm.name_similarity(a, b) >= CODE_SIM_MIN)
         same_vol = va is None or vb is None or va == vb
         if not same_name or not same_vol:
@@ -416,8 +417,8 @@ def validate(obj, allowed_photos, taken, processed=(), partial=False):
             stats['with_code'] += 1
             if it.get('code_confidence') != 'high':
                 warn.append('%s: артикул %s записан с code_confidence=%s — в базу не попадёт' % (tag, code, it.get('code_confidence')))
-            other = codes.setdefault(code, '%s %s' % (name[:40], it.get('volume') or ''))
-            if code in codes and other != '%s %s' % (name[:40], it.get('volume') or ''):
+            other = codes.setdefault(code, '%s %s' % (name, it.get('volume') or ''))
+            if code in codes and other != '%s %s' % (name, it.get('volume') or ''):
                 err.append('%s: артикул %s уже использован для другой позиции («%s») — проверьте чтение артикула' % (
                     tag, code, other))
             elif sum(1 for x in codes.values() if x == other) > 1:

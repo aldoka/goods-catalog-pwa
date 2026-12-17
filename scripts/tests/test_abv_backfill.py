@@ -119,15 +119,18 @@ def test_link_rejected_when_price_or_category_disagrees():
 
 
 def test_link_line_vs_item_resolved_by_price():
-    """Строка «Набор виски Jameson 2х1л» похожа и на обычный Jameson; цена 39,00 оставляет набор."""
+    """Строка «Набор виски Jameson 2х1л» по объёму расходится с обычным Jameson 1 л: связь по строке
+    не возникает, набор связывает позиция сопоставления — при цене набора и на ценнике."""
     box = [100, 100, 160, 130]
     items = [{'name': 'Jameson (набор 2 × 1 л)', 'volume': '2 × 1 л', 'price': 39.0, 'boxes': [box]}]
     prod, how, reason, _ = ab.link_tag(tag('Набор виски Jameson 2х1л 40%', 39.0, bbox=box), prods(), items)
     assert prod['id'] == 'v5' and how == 'item' and not reason
     same = [dict(p) for p in prods()]
     next(p for p in same if p['id'] == 'v5')['price'] = 21.0
-    prod, _, reason, _ = ab.link_tag(tag('Набор виски Jameson 2х1л 40%', 21.0, bbox=box), same, items)
-    assert prod is None and 'разные товары' in reason                                # обе по 21 — не выбираем
+    prod, _, reason, _ = ab.link_tag(tag('Набор виски Jameson 2х1л 40%', 39.0, bbox=box), same, items)
+    assert prod is None and 'цена другая' in reason                                  # у набора 21, на ценнике 39
+    prod, how, reason, _ = ab.link_tag(tag('Набор виски Jameson 2х1л 40%', 21.0, bbox=box), same, items)
+    assert prod['id'] == 'v5' and how == 'item' and not reason
 
 
 def test_link_item_path_needs_compatible_line_and_reports_age():

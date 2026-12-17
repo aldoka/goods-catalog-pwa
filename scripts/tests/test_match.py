@@ -17,6 +17,12 @@ def test_normalize_name_drops_volume_case_and_diacritics():
     assert cm.normalize_name('') == ''
 
 
+def test_normalize_name_set_volume_leaves_no_tail():
+    """«2x1 л» уходит из названия целиком — без огрызка «2x», слово «набор» остаётся признаком набора."""
+    assert cm.normalize_name('Набор водки Danzka 40% 2x1 л') == 'набор водки danzka 40'
+    assert cm.normalize_name("Jack Daniel's Old No. 7 (набор 2×1 л)") == 'jack daniels no 7 набор'
+
+
 def test_volume_ml_units():
     assert cm.volume_ml('0,7 л') == 700
     assert cm.volume_ml('70cl') == 700
@@ -27,6 +33,17 @@ def test_volume_ml_units():
     assert cm.volume_ml('200 шт') is None
     assert cm.volume_ml('') is None
     assert cm.volume_ml(None) is None
+
+
+def test_volume_key_counts_every_bottle():
+    """Объём набора — не бутылка: в ключе объёма число бутылок, volume_ml считается по одной бутылке."""
+    assert cm.volume_ml('2x1 л') == 1000
+    assert cm.volume_key('2x1 л') == (1000, 2)
+    assert cm.volume_key('2×1 л') == cm.volume_key('2 х 1 л') == (1000, 2)
+    assert cm.volume_key('2x0,5 л') == (500, 2) and cm.volume_key('10x50 мл') == (50, 10)
+    assert cm.volume_key('Набор 2x0.7л') == (700, 2)
+    assert cm.volume_key('1 л') == (1000, 1) and cm.volume_key('0.7L') == (700, 1)
+    assert cm.volume_key('') is None and cm.volume_key(None) is None
 
 
 def test_ages_and_digits():
@@ -391,7 +408,7 @@ def test_new_item_looking_like_unresolved_catalog_product(snap):
     (здесь — удержан из-за неопознанного срезанного кадра), попадает в отчёт как возможный дубль;
     скрипт его не склеивает — решает главный агент по карточкам."""
     ex = {'created': '2026-12-15', 'source': 'test', 'photos': [], 'items': [
-        item('Absolut Blue', '1 л', 15.9), item('Absolut Mango', '1 л', 14.5), item('Grey Goose', '1 л', 32.9)],
+        item('Absolut Blue', '1 л', 15.9), item('Absolut Mango', '1 л', 14.9), item('Grey Goose', '1 л', 32.9)],
         'edge_unidentified': [{'name': 'Absolut', 'volume': None, 'photo': 'IMG_0594.JPG'}]}
     prop, report = cm.build_proposal(ex, snap)
     look = report['new_lookalikes']
@@ -452,7 +469,7 @@ def test_shorter_name_is_not_merged_into_reliable_match(snap):
 def test_other_volume_of_matched_product_is_separate_item(snap):
     """Тот же товар другого объёма («Absolut Vodka» 0,5 л рядом с 1 л) — отдельная позиция, а не вторая запись
     в операции по 1 л; порядок записей во входе не важен: товару базы принадлежит надёжная запись."""
-    sure, half = item('Absolut Vodka', '1 л', 15.9), item('Absolut Vodka', '0.5 л', 8.0)
+    sure, half = item('Absolut Vodka', '1 л', 15.9), item('Absolut Vodka', '0.5 л', 8.5)
     for order in ([sure, half], [half, sure]):
         prop, report, new = _apart({'created': '2026-12-15', 'source': 'test', 'photos': [], 'items': list(order)}, snap)
         small = new[('Absolut Vodka', '0.5 л')]
@@ -469,3 +486,39 @@ def test_same_good_read_twice_is_still_merged(snap):
         item('Havana Club Añejo 7 Años', '0.7 л', 22.5, evidence=[{'photo': 'IMG_2.JPG', 'bbox': [0, 0, 1, 1]}])]}
     prop, report, new = _apart(ex, snap)
     assert not new and report['variants_apart'] == [] and not ops(prop, 'update')
+
+
+def test_set_volume_is_not_a_bottle_volume():
+    """Набор «2x1 л» — не бутылка «1 л»: при равных названиях записи слияния не склеиваются,
+    а при сопоставлении с товаром базы 1 л расхождение объёма помечается."""
+    a, b = item("Jack Daniel's Old No. 7", '2x1 л', 61.0), item("Jack Daniel's Old No. 7", '1 л', 28.0)
+    assert len(cm._dedup([a, b])) == 2
+    s, notes = cm.score_item(a, {'name': "Jack Daniel's Old No. 7", 'volume': '1 л'})
+    assert 'volume_mismatch' in notes and s < 0.9
+
+
+def test_empty_base_volume_is_filled_from_tag(snap):
+    """Объём в базе не указан, с ценника прочитан надёжно — операция-правка несёт объём (как несёт артикул)."""
+    next(p for p in snap['products'] if p['id'] == 'v5')['volume'] = None
+    prop, _ = run(snap, [item('Absolut Vodka', '1 л', 15.9)], {'complete': True})
+    upd = ops(prop, 'update')[0]
+    assert upd['id'] == 'v5' and upd['volume'] == '1 л'
+    assert upd['confidence'] == 'high' and upd['accept'] is True and not upd.get('issues')
+
+
+def test_base_volume_is_not_overwritten_by_tag_volume(snap):
+    """В базе объём есть — ценник его не переписывает, расхождение остаётся замечанием."""
+    prop, _ = run(snap, [item('Absolut Vodka', '2 л', 15.9)], {'complete': True})
+    upd = ops(prop, 'update')[0]
+    assert upd['id'] == 'v5' and 'volume' not in upd
+    assert 'volume_mismatch' in [i['kind'] for i in upd['issues']]
+
+
+def test_unsure_volume_is_not_written_into_empty_base(snap):
+    """Объём разобран неуверенно (замечание volume_unclear) — пустой объём базы догадкой не заполняется."""
+    next(p for p in snap['products'] if p['id'] == 'v5')['volume'] = None
+    prop, _ = run(snap, [item('Absolut Vodka', '1 л', 15.9, conf='medium',
+                              issues=[{'kind': 'volume_unclear', 'note': 'строка объёма смазана'}])],
+                  {'complete': True})
+    upd = ops(prop, 'update')[0]
+    assert upd['id'] == 'v5' and 'volume' not in upd
