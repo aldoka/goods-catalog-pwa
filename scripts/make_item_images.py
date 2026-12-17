@@ -3,10 +3,12 @@
 """Иллюстрации товаров из кропов фото витрин.
 
 Берёт рамки товаров (evidence[0].bbox, доли 0–1000) из предложений прогонов
-(work/update-proposal.json, work/update-proposal-real.json,
-work/run1-promo/update-proposal.json) и вырезает из raw-input миниатюру
-img/p-<id>.jpg для каждой позиции каталога без фото. Позиции с уже заполненным
-img не трогает (там фото из image-search, они качественнее полочных кропов).
+(список PROPOSALS: первые прогоны, прогон 3 и повтор 15.12; у новых позиций
+прогона 3 id-слаг переводится в id каталога по work/run3/apply/id-map.json)
+и вырезает из raw-input миниатюру img/p-<id>.jpg для каждой позиции каталога
+без фото. Позиции с уже заполненным img не трогает (там фото из image-search,
+они качественнее полочных кропов). Рамка есть, а кадра нет на диске — позиция
+пропускается и называется в выводе.
 
 Использование:
   uv run --with pillow python -I scripts/make_item_images.py [--dry-run]
@@ -28,7 +30,11 @@ PROPOSALS = [
     'work/update-proposal.json',
     'work/update-proposal-real.json',
     'work/run1-promo/update-proposal.json',
+    'work/run3/update-proposal.full.json',
+    'work/run3-recheck/proposal-before.json',
+    'work/run3-recheck/update-proposal.full.json',
 ]
+ID_MAP = 'work/run3/apply/id-map.json'   # id-слаг новой позиции прогона 3 → id каталога
 CATALOG = 'scripts/catalog-data/catalog-real.json'
 OUT_DIR = 'img'
 MAX_SIDE = 320      # миниатюра для карточки 46px, запас для retina
@@ -36,7 +42,11 @@ QUALITY = 72
 PAD = 0.02          # поля вокруг рамки, доли самой рамки
 
 
-def load_evidence():
+def load_evidence(known_ids):
+    idmap = {}
+    if os.path.exists(ID_MAP):
+        with open(ID_MAP) as f:
+            idmap = json.load(f)
     ev = {}
     for path in PROPOSALS:
         if not os.path.exists(path):
@@ -45,8 +55,10 @@ def load_evidence():
             prop = json.load(f)
         for it in prop.get('items', []):
             iid = it.get('id')
+            if iid and iid not in known_ids:
+                iid = idmap.get(iid)
             e = (it.get('evidence') or [None])[0]
-            if iid and e and e.get('photo') and e.get('bbox') and iid not in ev:
+            if iid in known_ids and e and e.get('photo') and e.get('bbox') and iid not in ev:
                 ev[iid] = e
     return ev
 
@@ -58,7 +70,7 @@ def main():
 
     with open(CATALOG) as f:
         data = json.load(f)
-    ev = load_evidence()
+    ev = load_evidence({p['id'] for p in data['products']})
 
     todo = [p for p in data['products']
             if not p.get('deleted') and not p.get('img')]
@@ -70,6 +82,7 @@ def main():
         print('без рамок:', ', '.join(missing))
 
     cache = {}
+    nophoto = []
     made = 0
     for p in todo:
         e = ev.get(p['id'])
@@ -78,6 +91,9 @@ def main():
         photo = os.path.join('raw-input', e['photo'])
         if not os.path.exists(photo):
             photo = os.path.join('raw-input', e['photo'].upper())
+        if not os.path.exists(photo):   # кадра нет на диске (первые съёмки)
+            nophoto.append(p['id'])
+            continue
         if photo not in cache:
             cache[photo] = ImageOps.exif_transpose(Image.open(photo)).convert('RGB')
         im = cache[photo]
@@ -99,10 +115,12 @@ def main():
             p['img'] = out
         made += 1
 
+    if nophoto:
+        print('кадра нет на диске:', ', '.join(nophoto))
     print(f'подготовлено: {made}')
     if not args.dry_run:
         with open(CATALOG, 'w') as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+            json.dump(data, f, ensure_ascii=False, indent=1)   # формат источника — как в catalog_proposal.py
         total = sum(os.path.getsize(os.path.join(OUT_DIR, f'p-{p["id"]}.jpg'))
                     for p in todo if p.get('img') and 'p-' == os.path.basename(p.get('img', ''))[:2])
         print(f'итоговый объём новых миниатюр: {total / 1e6:.1f} МБ')
