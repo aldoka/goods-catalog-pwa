@@ -259,3 +259,55 @@ def test_report_shows_abv(catalog):
     text = cp.build_report(prop, catalog)
     assert 'крепость: 40% → 43%' in text and 'крепость: — → 40%' in text and 'крепость: 37,5%' in text
     assert text.count('крепость:') == 3
+
+
+# --- дубли новых товаров ----------------------------------------------------------------------------
+
+def test_new_item_that_exists_is_not_added_silently(catalog):
+    """«Новый» товар, который уже есть в каталоге (то же название и объём, тот же артикул), не вносится:
+    validate предупреждает, apply пропускает и пишет об этом; похожий по цене и названию — только предупреждение."""
+    prop = {'version': 2, 'created': '2026-12-15', 'items': [
+        {'op': 'new', 'name': "Jack Daniel's Tennessee Whiskey", 'volume': '0.7 л', 'price': 31.5, 'confidence': 'high'},
+        {'op': 'new', 'name': 'Серый гусь', 'volume': '1 л', 'price': 30.0, 'code': '7654321', 'confidence': 'high'},
+        {'op': 'new', 'name': "Jack Daniel's Fire", 'volume': '0.7 л', 'price': 31.5, 'confidence': 'high'},
+    ]}
+    errors, warnings = cp.validate(prop, catalog)
+    assert not errors
+    assert any('тот же товар, что «Jack Daniel\'s Tennessee Whiskey» (v1) — совпадают название и объём' in w for w in warnings)
+    assert any('тот же товар, что «Grey Goose» (v6) — совпадают артикул 7654321' in w for w in warnings)
+    assert sum('похож на «Jack Daniel\'s Tennessee Whiskey» (v1)' in w for w in warnings) == 1     # только Fire
+    new, log, stat = cp.apply_proposal(prop, catalog, sel())
+    names = [p['name'] for p in new['products'] if p['id'] not in {x['id'] for x in catalog['products']}]
+    assert names == ["Jack Daniel's Fire"] and stat['new'] == 1 and stat['dup'] == 2
+    assert sum('! не добавлен — тот же товар' in line for line in log) == 2
+
+
+def test_new_item_same_name_other_volume_is_only_a_warning(catalog):
+    """Тот же бренд, другой объём — другой товар: вносится, но с предупреждением «проверьте»."""
+    prop = {'version': 2, 'created': '2026-12-15', 'items': [
+        {'op': 'new', 'name': "Jack Daniel's Tennessee Whiskey", 'volume': '1 л', 'price': 31.5, 'confidence': 'high'}]}
+    errors, warnings = cp.validate(prop, catalog)
+    assert not errors and sum('похож на «Jack Daniel\'s Tennessee Whiskey» (v1)' in w for w in warnings) == 1
+    assert not any('тот же товар' in w for w in warnings)
+    new, log, _ = cp.apply_proposal(prop, catalog, sel())
+    assert sum('+ новый' in line for line in log) == 1
+
+
+def test_same_product_twice_among_new_items(catalog):
+    prop = {'version': 2, 'created': '2026-12-15', 'items': [
+        {'op': 'new', 'id': 'a', 'name': 'Новый товар', 'volume': '0.5 л', 'price': 5, 'confidence': 'high'},
+        {'op': 'new', 'id': 'b', 'name': 'Новый товар', 'volume': '0.5 л', 'price': 5, 'confidence': 'high'},
+    ]}
+    errors, warnings = cp.validate(prop, catalog)
+    assert not errors and any('два новых товара — один и тот же: «Новый товар» и «Новый товар»' in w for w in warnings)
+    new, log, stat = cp.apply_proposal(prop, catalog, sel())
+    assert stat['new'] == 1 and stat['dup'] == 1
+
+
+def test_new_item_matching_deleted_product_is_flagged(catalog):
+    """«Новый», совпавший с удалённым товаром, — восстановление, а не вторая запись."""
+    prop = {'version': 2, 'created': '2026-12-15', 'items': [
+        {'op': 'new', 'name': 'Bacardi Carta Blanca', 'volume': '1 л', 'price': 16.9, 'confidence': 'high'}]}
+    errors, warnings = cp.validate(prop, catalog)
+    assert any('(v7)' in w and 'помечен удалённым' in w for w in warnings)
+    assert cp.apply_proposal(prop, catalog, sel())[2]['new'] == 0

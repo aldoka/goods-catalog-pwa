@@ -16,9 +16,15 @@
 - объём из конца названия → volume (если поле пусто) или убирается (если продублирован полем):
   «Mozart Chocolate 0.5 л» + volume «0.5 л» → «Mozart Chocolate»;
 - склеивает одинаковые товары с разных фото: сначала по артикулу (code — одинаковые 7 цифр → одна
-  позиция: свидетельства и замечания складываются; разные цены → duplicate_price_conflict, цена null,
+  позиция: свидетельства складываются; разные цены → duplicate_price_conflict, цена null,
   confidence low), затем по названию + объёму, как catalog_match.py (cm._dedup); крепость (abv) из строки
   ценника при слиянии заполняет пустую, а расхождение превращается в abv_conflict (cm._merge_items);
+- край кадра: рамка товара у края кадра (ближе 25 промилле) — свидетельство partial: true, полный вид
+  товара в записи становится первым кадром. Запись, у которой название, объём, цена или артикул не
+  читались (срезанный товар, ценник за кадром), при слиянии не тянет за собой замечания, если на другом
+  фото это поле прочитано (cm.FIELD_ISSUES). Срезанный боковым краем товар без цены, артикула, объёма и
+  прочитанного названия — не позиция: он уходит в список edge_unidentified (для сведения владельцу) и в
+  сопоставлении с каталогом не участвует, иначе его «похоже на…» превращается в спор по товару базы;
 - created — дата СЪЁМКИ из EXIF (DateTimeOriginal) самого позднего фото, если не задано --created;
   дата запуска здесь была бы ошибкой: по created ставится «проверено по фото»;
 - проверяет результат: ошибки (ОШИБКА, код выхода 1) и предупреждения (ПРЕДУПРЕЖДЕНИЕ).
@@ -64,6 +70,8 @@ NO_PRICE_OK = {'price_unknown', 'price_invalid', 'duplicate_price_conflict', 'pr
                'price_conflict'}
 OCR_ISSUES = {'price_conflict', 'price_ocr_uncertain'}
 CODE_SIM_MIN = 0.3                     # артикул склеивает только совместимые названия
+EDGE = 25                              # рамка ближе чем EDGE промилле к краю кадра — товар срезан
+SIDE = {'L', 'R', '?'}                 # боковой край кадра (или сторона не указана) — этикетка и ценник обрезаны
 
 
 def norm(s):
@@ -79,6 +87,94 @@ def bbox_ok(b):
 def code7(v):
     """7-значный артикул строкой или None (иначе — не артикул)."""
     return v if isinstance(v, str) and CODE_RE.match(v) else None
+
+
+def edge_sides(e):
+    """Стороны кадра, которых касается рамка товара: L, R, T, B."""
+    b = e.get('bbox')
+    if not bbox_ok(b):
+        return set()
+    s = set()
+    if b[0] <= EDGE:
+        s.add('L')
+    if b[2] >= 1000 - EDGE:
+        s.add('R')
+    if b[1] <= EDGE:
+        s.add('T')
+    if b[3] >= 1000 - EDGE:
+        s.add('B')
+    return s
+
+
+def ev_sides(e):
+    """Стороны среза кадра-свидетельства: по рамке; рамка не у края, но агент поставил partial — сторона
+    неизвестна ('?')."""
+    s = edge_sides(e)
+    return s or ({'?'} if e.get('partial') else set())
+
+
+def mark_edges(it):
+    """Рамка у края кадра — partial: true: страница проверки подпишет кадр, слияние узнает край."""
+    for e in it['evidence']:
+        if edge_sides(e):
+            e['partial'] = True
+
+
+def side_cut(it):
+    """Товар срезан боковым краем кадра хотя бы на одном свидетельстве."""
+    return any(ev_sides(e) & SIDE for e in it.get('evidence') or [])
+
+
+def has_full_view(it):
+    """Хотя бы один кадр показывает товар целиком."""
+    return any(not ev_sides(e) for e in it.get('evidence') or [])
+
+
+def unidentified(it):
+    """Срезанный боковым краем товар, который не опознать: нет цены, артикула и объёма, а название —
+    одно слово либо с замечанием name_unclear / name_unknown."""
+    if it.get('price') is not None or code7(it.get('code')) or it.get('volume'):
+        return False
+    kinds = {i.get('kind') for i in it.get('issues') or [] if isinstance(i, dict)}
+    return bool(kinds & {'name_unclear', 'name_unknown'}) or len(norm(it.get('name')).split()) <= 1
+
+
+def split_edge(items):
+    """После слияния: срезанные боковым краем товары без цены, артикула, объёма и прочитанного названия
+    убрать из позиций → (позиции, список edge_unidentified)."""
+    keep, edge = [], []
+    for it in items:
+        if side_cut(it) and unidentified(it):
+            e = (it.get('evidence') or [{}])[0]
+            edge.append({'name': it.get('name'), 'volume': it.get('volume'), 'confidence': it.get('confidence'),
+                         'photo': e.get('photo'), 'bbox': e.get('bbox'), 'sides': sorted(ev_sides(e)),
+                         'note': ' '.join(str(i.get('note') or '') for i in it.get('issues') or [] if isinstance(i, dict)),
+                         'evidence': [{'photo': x.get('photo'), 'bbox': x.get('bbox')} for x in it.get('evidence') or []]})
+        else:
+            keep.append(it)
+    return keep, edge
+
+
+def edge_report(items, edge):
+    """Строка сводки и список товаров, у которых нет ни одного целого кадра."""
+    cut = [it for it in items if side_cut(it)]
+    linked = [it for it in cut if has_full_view(it)]
+    only = [it for it in cut if not has_full_view(it)]
+    summary = ('Край кадра: срезаны боковым краем %d · есть целый кадр на другом фото %d · только срезанные кадры %d '
+               '(с ценой %d) · не опознаны, отложены %d' % (
+                   len(cut), len(linked), len(only), sum(1 for it in only if it.get('price') is not None), len(edge)))
+    lines = []
+    for it in only:
+        frames = []
+        for e in it.get('evidence') or []:
+            s = sorted(ev_sides(e) & SIDE, key=lambda x: (x == '?', x))
+            frames.append('%s (%s)' % (e.get('photo'), ', '.join({'L': 'слева', 'R': 'справа', '?': 'край'}[x] for x in s)))
+        lines.append('  «%s» %s %s — %s' % (it.get('name'), it.get('volume') or '—', money(it.get('price')), '; '.join(frames)))
+    return summary, lines
+
+
+def money(v):
+    return ('%.2f €' % float(v)).replace('.', ',') if isinstance(v, (int, float)) and not isinstance(v, bool) else '—'
 
 
 def norm_item(it, photo=None):
@@ -182,6 +278,7 @@ def merge_files(files, fixups=None):
                 continue
             n_input += 1
             it = strip_volume_tail(norm_item(it, photo))
+            mark_edges(it)
             it['_batch'] = batch
             if fixups:
                 apply_fixups_item(it, fixups, batch)
@@ -379,6 +476,10 @@ def validate(obj, allowed_photos, taken, processed=(), partial=False):
                 if pb[3] < b[1] or pb[1] > b[3] + 250:
                     warn.append('%s: ценник y%i-%i не под товаром y%i-%i (%s) — проверь рамки' % (
                         tag, pb[1], pb[3], b[1], b[3], e['photo']))
+                elif pb[1] + pb[3] < b[1] + b[3] - 2 * EDGE:      # ценник лежит на рейке под своей бутылкой
+                    warn.append('%s: ценник y%i-%i выше середины товара y%i-%i (%s) — бутылка, влезшая в кадр '
+                                'с соседнего ряда, под чужой рейкой? Проверь рамки' % (
+                                    tag, pb[1], pb[3], b[1], b[3], e['photo']))
         k = (norm(name), norm(it.get('volume')))
         if k in keys:
             err.append('%s: повторяется (та же запись — «%s»)' % (tag, keys[k][:40]))
@@ -464,18 +565,27 @@ def main(argv=None):
         raise SystemExit('ОШИБКА: %s' % e)
     if not items and not photos:
         raise SystemExit('ОШИБКА: в %s нет позиций' % ', '.join(files))
+    items, edge = split_edge(items)
     warn = []
     created, taken = resolve_created(a.created, photos, photos_dirs, warn)
     allowed = {p['file'] for p in photos} | {f for f in heads if f}
     for d in photos_dirs:
         allowed |= {f for f in os.listdir(d) if not f.startswith('.')}
     obj = {'created': created, 'source': a.source or '; '.join(sources), 'photos': photos, 'items': items}
+    if edge:
+        obj['edge_unidentified'] = edge
     if a.coverage_note:
         obj['coverage'] = {'complete': False, 'categories': [], 'note': a.coverage_note}
     n_conf = sum(1 for it in items if any(isinstance(i, dict) and i.get('kind') == 'duplicate_price_conflict'
                                           for i in it.get('issues') or []))
     print('Файлов: %d · позиций до слияния %d · после %d · конфликтов цен %d · created %s' % (
         len(files), n_input, len(items), n_conf, created))
+    summary, only_cut = edge_report(items, edge)
+    print(summary)
+    for line in only_cut:
+        print(line)
+    for e in edge:
+        print('  не опознан: %s «%s» — %s' % (e.get('photo'), e.get('name'), e.get('note') or 'название не прочитано'))
     err, w, stats = validate(obj, allowed, taken, {p['file'] for p in photos} | {f for f in heads if f})
     print_report(err, warn + w, stats)
     d = os.path.dirname(os.path.expanduser(a.out))

@@ -291,3 +291,108 @@ def test_validate_abv():
                                                                   good(name='C', abv=97), good(name='D', abv=True)).split(' | ')) == 4
     e, w, s = check([good(abv=37.5)])
     assert not e and s['with_abv'] == 1
+
+
+# --- край кадра и слабая запись ----------------------------------------------------------------------
+
+def cut_item(name, photo, bbox=(0, 300, 60, 645), **extra):
+    """Срезанная краем кадра запись без ценника."""
+    o = item(name, None, photo, volume=None, conf='low', code=None,
+             issues=[{'kind': 'price_unknown', 'note': 'ценник за краем кадра'}],
+             evidence=[{'photo': photo, 'bbox': list(bbox)}])
+    o.update(extra)
+    return o
+
+
+def test_cut_copy_does_not_spoil_full_view(tmp_path):
+    """Срезанная запись без цены и названия — свидетельство полного вида, а не спор: данные берутся
+    у полного вида, замечания срезанного не переходят, полный кадр стоит первым."""
+    full = item('Nikka 41.4%', 32.0, B, code='2110276', volume='0.5 л', abv=41.4)
+    cut = cut_item('Nikka', A, issues=[{'kind': 'price_unknown', 'note': 'ценник за краем кадра'},
+                                       {'kind': 'volume_unknown', 'note': 'объём не виден'},
+                                       {'kind': 'low_resolution', 'note': 'мелко'}])
+    cut['code'], cut['code_confidence'] = '2110276', 'low'
+    code, out = run(tmp_path, [write_items(tmp_path, A, [cut]), write_items(tmp_path, B, [full])])
+    assert code == 0 and len(out['items']) == 1
+    it = out['items'][0]
+    assert (it['name'], it['volume'], it['price'], it['confidence']) == ('Nikka 41.4%', '0.5 л', 32.0, 'high')
+    assert it['code_confidence'] == 'high'                              # артикул — с уверенностью записи, где он прочитан
+    assert not it['issues'] and not out.get('edge_unidentified')
+    assert [(e['photo'], bool(e.get('partial'))) for e in it['evidence']] == [(B, False), (A, True)]
+
+
+def test_unpriced_copy_merges_as_evidence(tmp_path):
+    """Нижний ряд без ценника (срезан нижним краем) + тот же товар с ценой — одна позиция без замечаний."""
+    top = item('Тостов Оригинальная', 7.9, A, volume='3 л')
+    bottom = cut_item('Тостов Оригинальная', B, bbox=(376, 700, 875, 998), volume='3 л')
+    code, out = run(tmp_path, [write_items(tmp_path, A, [top]), write_items(tmp_path, B, [bottom])])
+    assert code == 0 and len(out['items']) == 1
+    it = out['items'][0]
+    assert it['price'] == 7.9 and it['confidence'] == 'high' and not it['issues']
+    assert [bool(e.get('partial')) for e in it['evidence']] == [False, True]
+
+
+def test_merge_keeps_real_disputes(tmp_path):
+    """Конфликт цен и крепости слияние не снимает; замечание одиночной записи — тоже."""
+    f1 = write_items(tmp_path, A, [item('Sierra Lime', 15.0, A, code='2120569', abv=38)])
+    f2 = write_items(tmp_path, B, [item('Sierra Lime', 16.0, B, code='2120569', abv=40)])
+    _, out = run(tmp_path, [f1, f2])
+    assert {i['kind'] for i in out['items'][0]['issues']} == {'duplicate_price_conflict', 'abv_conflict'}
+    alone = item('Grey Goose', 32.9, A, issues=[{'kind': 'name_unclear', 'note': 'этикетка в тени'}])
+    code, out = run(tmp_path, [write_items(tmp_path, A, [alone])])
+    assert code == 0 and out['items'][0]['issues'][0]['kind'] == 'name_unclear'
+
+
+def test_merge_takes_name_and_code_from_reliable_copy(tmp_path):
+    """Название — у записи, прочитавшей его надёжно; артикул приходит вместе с её уверенностью."""
+    short = cut_item('Nikka', A, issues=[{'kind': 'price_unknown', 'note': 'ценник за краем кадра'},
+                                         {'kind': 'name_unclear', 'note': 'видно только «…KKA»'}])
+    short['code'], short['code_confidence'] = '2110276', 'low'
+    full = item('Nikka 41.4%', 32.0, B, code='2110276', volume='0.5 л')
+    _, out = run(tmp_path, [write_items(tmp_path, A, [short]), write_items(tmp_path, B, [full])])
+    it = out['items'][0]
+    assert (it['name'], it['code'], it['code_confidence'], it['issues']) == ('Nikka 41.4%', '2110276', 'high', [])
+
+
+def test_frame_edge_marks_partial(tmp_path):
+    """Рамка у края кадра — свидетельство partial: true (страница проверки подпишет кадр)."""
+    near = item('A', 1.0, A, evidence=[{'photo': A, 'bbox': [12, 100, 200, 300]}])
+    bottom = item('B', 2.0, B, evidence=[{'photo': B, 'bbox': [100, 100, 200, 996]}])
+    inside = item('C', 3.0, 'IMG_0291.JPG', evidence=[{'photo': 'IMG_0291.JPG', 'bbox': [60, 60, 900, 940]}])
+    _, out = run(tmp_path, [write_items(tmp_path, A, [near]), write_items(tmp_path, B, [bottom]),
+                            write_items(tmp_path, 'IMG_0291.JPG', [inside])])
+    by = {i['name']: i['evidence'][0] for i in out['items']}
+    assert by['A'].get('partial') is True and by['B'].get('partial') is True and 'partial' not in by['C']
+
+
+def test_unidentified_cut_item_set_aside(tmp_path):
+    """Срезанный товар без цены, артикула, объёма и прочитанного названия — не позиция: список
+    edge_unidentified; такой же с объёмом остаётся позицией; без среза — тоже."""
+    lost = cut_item('Barrel', A, issues=[{'kind': 'price_unknown', 'note': 'ценника нет в кадре'},
+                                         {'kind': 'name_unclear', 'note': 'видно только «…RREL»'}])
+    named = cut_item('Disaronno', B, bbox=(0, 500, 40, 800), volume='1 л',
+                     issues=[{'kind': 'price_unknown', 'note': 'ценника нет в кадре'}])
+    whole = cut_item('Sweet', 'IMG_0291.JPG', bbox=(300, 300, 400, 500),
+                     issues=[{'kind': 'price_unknown', 'note': 'рейка пустая'}])
+    code, out = run(tmp_path, [write_items(tmp_path, A, [lost]), write_items(tmp_path, B, [named]),
+                               write_items(tmp_path, 'IMG_0291.JPG', [whole])])
+    assert code == 0 and sorted(i['name'] for i in out['items']) == ['Disaronno', 'Sweet']
+    edge = out['edge_unidentified']
+    assert len(edge) == 1 and (edge[0]['name'], edge[0]['photo'], edge[0]['bbox']) == ('Barrel', A, [0, 300, 60, 645])
+    assert '«…RREL»' in edge[0]['note'] and edge[0]['sides'] == ['L']
+
+
+def test_agent_partial_flag_counts_as_cut(tmp_path):
+    """Агент поставил partial: true, а рамка не у края, — сторона неизвестна, но товар срезан."""
+    it = {'name': 'X', 'evidence': [{'photo': A, 'bbox': [100, 100, 200, 300], 'partial': True}]}
+    assert em.side_cut(it) and not em.has_full_view(it)
+    assert em.side_cut({'name': 'Y', 'evidence': [{'photo': A, 'bbox': [100, 100, 200, 300]}]}) is False
+
+
+def test_validate_warns_when_tag_sits_above_bottle_middle():
+    """Ценник лежит на рейке под своей бутылкой; ценник выше середины рамки товара — бутылка, влезшая
+    в кадр с соседнего ряда, под чужой рейкой (например, верхи бутылок снизу под рейкой среднего ряда)."""
+    e, w, _ = check([good(evidence=[{'photo': A, 'bbox': [100, 200, 200, 700], 'price_bbox': [110, 260, 190, 300]}])])
+    assert not e and any('ценник y260-300 выше середины товара y200-700' in x for x in w)
+    e, w, _ = check([good(evidence=[{'photo': A, 'bbox': [100, 200, 200, 700], 'price_bbox': [110, 690, 190, 720]}])])
+    assert not any('середины' in x or 'не под товаром' in x for x in w)

@@ -99,3 +99,30 @@ def test_full_tag_and_inside_keep_the_frame(tmp_path):
     assert rp.shelf_split([(1, 500, 300), (2, 520, 100), (3, 830, 200)]) == {2: 1, 1: 1, 3: 2}
     assert rp.short_title('стеллаж WHISKEY (стена): верхняя полка — японский виски') == 'стеллаж WHISKEY (стена)'
     assert rp.short_title('') == ''
+
+
+def test_best_frame_first_and_cut_frames_marked(tmp_path):
+    """Позиция, снятая и срезанной, и целиком: карточка стоит под целым кадром, он первый во вкладках;
+    рамка у края кадра помечается как срезанная, даже если флага в предложении нет."""
+    make_photo(str(tmp_path / 'photos' / 'IMG_0602.JPG'))
+    make_photo(str(tmp_path / 'photos' / 'IMG_0584.JPG'), (2400, 1800))
+    make_photo(str(tmp_path / 'photos' / 'IMG_0599.JPG'), (2400, 1800))
+    prop = {'version': 2, 'created': '2026-12-15', 'items': [
+        {'op': 'update', 'id': 'v192', 'name': 'Nikka Miyagikyo The Barrel', 'confidence': 'high',
+         'evidence': [{'photo': 'IMG_0584.JPG', 'bbox': [0, 300, 76, 645]},
+                      {'photo': 'IMG_0602.JPG', 'bbox': [251, 698, 289, 825], 'price_bbox': [242, 853, 281, 875]},
+                      {'photo': 'IMG_0599.JPG', 'bbox': [530, 415, 1000, 785], 'price_bbox': [564, 805, 617, 827]}]},
+        {'op': 'new', 'id': 'x', 'name': 'Целый', 'price': 5, 'confidence': 'high',
+         'evidence': [{'photo': 'IMG_0602.JPG', 'bbox': [400, 300, 460, 600]}]},
+    ]}
+    out = tmp_path / 'review'
+    rp.main(['--proposal', write(tmp_path / 'p.json', prop), '--snapshot', write(tmp_path / 's.json', {'products': [{'id': 'v192', 'name': 'Nikka'}]}),
+             '--photos', str(tmp_path / 'photos'), '--tags', str(tmp_path / 'no-tags'), '--items', str(tmp_path), '-o', str(out)])
+    d = data_of(out)
+    ev = d['items'][0]['ev']
+    assert [(e['photo'], e['partial'], bool(e['tag'])) for e in ev] == [
+        ('img_0602', False, True), ('img_0599', True, True), ('img_0584', True, False)]   # целый с ценником, срезанные с ценником, без
+    assert [p['base'] for p in d['photos'] if 1 in p['all']] == ['IMG_0602']           # карточка — под целым кадром
+    assert d['order'][:2] == [2, 1]                                                    # внутри фото — полка за полкой
+    tpl = (out / 'index.html').read_text(encoding='utf-8')
+    assert 'срезан краем кадра на всех кадрах' in tpl and 'лучший кадр первым' in tpl and "${x.partial ? ' · срезан' : ''}" in tpl

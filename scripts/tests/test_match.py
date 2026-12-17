@@ -370,3 +370,102 @@ def test_abv_conflict_across_photos_reaches_proposal(snap):
     upd = ops(prop, 'update')[0]
     assert (upd['id'], upd['confidence'], upd['accept']) == ('v3', 'medium', False) and 'abv' not in upd
     assert 'abv_conflict' in [i['kind'] for i in upd['issues']] and 'цена' not in upd['issues'][-1]['note']
+
+
+def test_edge_unidentified_holds_similar_products(snap):
+    """Срезанный краем товар, который не опознать, не даёт ни правки, ни удаления похожему товару базы:
+    товар удерживается, кандидаты — в отчёте."""
+    ex = {'created': '2026-12-15', 'source': 'test', 'photos': [], 'items': [],
+          'edge_unidentified': [{'name': 'Barrel', 'volume': None, 'photo': 'IMG_0584.JPG', 'bbox': [0, 300, 60, 645],
+                                 'note': 'видно только «…RREL»'}]}
+    prop, report = cm.build_proposal(ex, snap)
+    near = [p for p in snap['products'] if 'barrel' in p.get('name', '').lower() and not p.get('deleted')]
+    if near:
+        assert set(p['id'] for p in near) <= set(report['hold_ids'])
+        assert report['edge_unidentified'][0]['candidates']
+    assert not [o for o in prop['items'] if o.get('op') in ('update', 'price', 'restore')]
+
+
+def test_new_item_looking_like_unresolved_catalog_product(snap):
+    """Новый товар с той же ценой и первым словом названия, что у товара базы без надёжного совпадения
+    (здесь — удержан из-за неопознанного срезанного кадра), попадает в отчёт как возможный дубль;
+    скрипт его не склеивает — решает главный агент по карточкам."""
+    ex = {'created': '2026-12-15', 'source': 'test', 'photos': [], 'items': [
+        item('Absolut Blue', '1 л', 15.9), item('Absolut Mango', '1 л', 14.5), item('Grey Goose', '1 л', 32.9)],
+        'edge_unidentified': [{'name': 'Absolut', 'volume': None, 'photo': 'IMG_0594.JPG'}]}
+    prop, report = cm.build_proposal(ex, snap)
+    look = report['new_lookalikes']
+    assert [x['name'] for x in look] == ['Absolut Blue']                 # другая цена — не кандидат
+    assert look[0]['candidates'][0][:2] == ['v5', 'Absolut Vodka'] and 'v5' in report['hold_ids']
+    assert sorted(o['name'] for o in ops(prop, 'new')) == ['Absolut Blue', 'Absolut Mango']
+
+
+def test_same_name_in_cyrillic_and_latin_is_one_product(snap):
+    """«Класична» и «Klasichna» — одно название: совпадение с базой надёжное, правка, а не новый товар."""
+    assert cm.name_key('Hlibny Dar Класична') == cm.name_key('hlibny dar klasichna')
+    assert cm.name_similarity('hlibny dar класична', 'hlibny dar klasichna') == 1.0
+    assert cm.name_similarity('absolut blue', 'absolut vodka') < 0.86
+    ex = {'created': '2026-12-15', 'source': 'test', 'photos': [], 'items': [
+        item('Хавана Клуб Аньехо 7 Аньос', '0.7 л', 22.5)]}
+    prop, report = cm.build_proposal(ex, snap)
+    assert [o['op'] for o in prop['items']] == ['update'] and prop['items'][0]['id'] == 'v8'   # не новый товар
+    assert cm.name_similarity('хавана клуб аньехо 7 аньос', 'havana club anejo 7') >= cm.MIN_SCORE
+    assert cm.name_key('Jack Daniel\'s 0.7 л') == cm.name_key('jack daniels 700ml') == 'jack daniels'
+
+
+def test_new_item_looking_like_unresolved_product_gets_issue_and_clear_checkbox(snap):
+    """Похожий на товар базы без надёжного совпадения новый товар не создаётся молча: замечание
+    duplicate_suspect, уверенность не выше medium, галочка снята."""
+    ex = {'created': '2026-12-15', 'source': 'test', 'photos': [], 'items': [
+        item('Chivas Regal Special', '0.7 л', 30.5),
+        item('Absolut Blue', '1 л', 15.9)]}
+    prop, report = cm.build_proposal(ex, snap)
+    new = {o['name']: o for o in ops(prop, 'new')}
+    sus = new['Chivas Regal Special']                     # v3 «Chivas Regal 12 лет» остался без надёжного совпадения
+    assert [i['kind'] for i in sus['issues']] == ['duplicate_suspect'] and sus['issues'][0]['candidates'] == ['v3']
+    assert sus['confidence'] == 'medium' and sus['accept'] is False and '«Chivas Regal 12 лет» (v3)' in sus['issues'][0]['note']
+    blue = new['Absolut Blue']                            # v5 «Absolut Vodka» — та же цена и первое слово
+    assert blue['issues'][0]['kind'] == 'duplicate_suspect' and blue['accept'] is False
+    assert [x['name'] for x in report['new_lookalikes']] == ['Chivas Regal Special', 'Absolut Blue']
+
+
+def _apart(ex, snap):
+    prop, report = cm.build_proposal(ex, snap)
+    return prop, report, {(o.get('name'), o.get('volume')): o for o in ops(prop, 'new')}
+
+
+def test_shorter_name_is_not_merged_into_reliable_match(snap):
+    """«Chivas Regal» рядом с надёжно совпавшими «Chivas Regal 12 лет» и «18 лет»: скрипт не решает, кто это.
+    Раньше запись сливалась в первый кандидат и товар исчезал, а у соседа возникал ложный спор о цене;
+    теперь короткое название — отдельный новый товар с замечанием match_ambiguous и снятой галочкой."""
+    ex = {'created': '2026-12-15', 'source': 'test', 'photos': [], 'items': [
+        item('Chivas Regal 12 лет', '0.7 л', 30.5), item('Chivas Regal 18 лет', '0.7 л', 59.9),
+        item('Chivas Regal', '0.7 л', 25.0)]}
+    prop, report, new = _apart(ex, snap)
+    plain = new[('Chivas Regal', '0.7 л')]
+    assert plain['issues'][0]['kind'] == 'match_ambiguous' and plain['issues'][0]['candidates'][0] == 'v3'
+    assert plain['accept'] is False and plain['confidence'] == 'medium' and plain['price'] == 25.0
+    assert sorted(report['seen_ids']) == ['v3', 'v4']          # 12 и 18 лет сошлись без изменений и без споров
+    assert [(x['name'], x['like']) for x in report['variants_apart']] == [('Chivas Regal', 'Chivas Regal 12 лет')]
+
+
+def test_other_volume_of_matched_product_is_separate_item(snap):
+    """Тот же товар другого объёма («Absolut Vodka» 0,5 л рядом с 1 л) — отдельная позиция, а не вторая запись
+    в операции по 1 л; порядок записей во входе не важен: товару базы принадлежит надёжная запись."""
+    sure, half = item('Absolut Vodka', '1 л', 15.9), item('Absolut Vodka', '0.5 л', 8.0)
+    for order in ([sure, half], [half, sure]):
+        prop, report, new = _apart({'created': '2026-12-15', 'source': 'test', 'photos': [], 'items': list(order)}, snap)
+        small = new[('Absolut Vodka', '0.5 л')]
+        assert small['issues'][0]['kind'] == 'match_ambiguous' and small['issues'][0]['candidates'] == ['v5']
+        assert 'объём 0.5 л против 1 л' in small['issues'][0]['note'] and small['accept'] is False
+        assert not ops(prop, 'update') and not ops(prop, 'price')          # 1 л без изменений — «проверено»
+        assert report['seen_ids'] == ['v5'] and len(report['variants_apart']) == 1
+
+
+def test_same_good_read_twice_is_still_merged(snap):
+    """Одно и то же название и объём на двух кадрах — по-прежнему одна запись, без спора."""
+    ex = {'created': '2026-12-15', 'source': 'test', 'photos': [], 'items': [
+        item('Havana Club Añejo 7 Años', '0.7 л', 22.5, evidence=[{'photo': 'IMG_1.JPG', 'bbox': [0, 0, 1, 1]}]),
+        item('Havana Club Añejo 7 Años', '0.7 л', 22.5, evidence=[{'photo': 'IMG_2.JPG', 'bbox': [0, 0, 1, 1]}])]}
+    prop, report, new = _apart(ex, snap)
+    assert not new and report['variants_apart'] == [] and not ops(prop, 'update')

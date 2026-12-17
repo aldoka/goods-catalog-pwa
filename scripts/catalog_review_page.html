@@ -60,7 +60,8 @@ section.ph{margin-top:22px}
 .ph-t img{width:72px;height:54px;object-fit:cover;border-radius:6px;flex:none}
 .ph-t b{font-size:16px}
 .prog{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--panel2);font-size:12.5px;color:var(--muted)}
-.acts2{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.acts2{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.btn.ov{background:transparent;color:var(--muted)}
 .overview{margin:10px 0 4px}
 .ov-w{position:relative;display:inline-block;max-width:100%;border-radius:10px;overflow:hidden}
 .ov-w img{display:block;max-width:100%;height:auto}
@@ -237,7 +238,8 @@ dialog .m-nav{margin-top:10px}
     tag_ambiguous: 'неясно, какой ценник к какому товару', code_unclear: 'артикул читается неуверенно',
     code_unreadable: 'артикул не читается', code_conflict: 'артикул не совпадает с базой', edge_partial: 'товар попал в кадр частично',
     abv_conflict: 'крепость на разных фото разная', abv_mismatch: 'крепость на ценнике отличается от базы',
-    low_resolution: 'мелко или размыто', glare: 'блик', occlusion: 'закрыт другим товаром', match_ambiguous: 'похожи несколько товаров из базы'
+    low_resolution: 'мелко или размыто', glare: 'блик', occlusion: 'закрыт другим товаром', match_ambiguous: 'похожи несколько товаров из базы',
+    duplicate_suspect: 'возможный дубль'
   };
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -250,9 +252,10 @@ dialog .m-nav{margin-top:10px}
           хранятся в браузере под контрольной суммой предложения ---- */
   const KEY = 'catalog-review:' + D.key;
   const sigOf = it => [it.op, it.id, it.name, it.volume, it.price].join('|');
-  let S = {dec: {}, seen: {}}, persistent = true, lastBulk = null;
+  let S = {dec: {}, seen: {}, draft: {}}, persistent = true, lastBulk = null;
   const normalize = s => ({dec: s && s.dec && typeof s.dec === 'object' ? s.dec : {},
-                           seen: s && s.seen && typeof s.seen === 'object' ? s.seen : {}});
+                           seen: s && s.seen && typeof s.seen === 'object' ? s.seen : {},
+                           draft: s && s.draft && typeof s.draft === 'object' ? s.draft : {}});
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e){ persistent = false; } }
   (function load(){
     let raw = null;
@@ -279,11 +282,13 @@ dialog .m-nav{margin-top:10px}
     if (fixed) save();
   })();
   const decOf = n => S.dec[n] && S.dec[n].d ? S.dec[n] : null;
+  const draftOf = n => (S.draft && S.draft[n]) || null;  // правка, набранная в форме, но не сохранённая решением
   const eff = it => { const d = decOf(it.n); return d && d.d === 'edit' && d.f ? Object.assign({}, it, d.f) : it; };
   const needsCheck = it => it.confidence !== 'high' || it.issues.length > 0;
   function setDecision(n, d, f){
     const it = byN.get(n), prev = S.dec[n] || {};
     S.dec[n] = {d: d, f: f || null, c: prev.c || '', sig: sigOf(it)};
+    delete S.draft[n];                                    // решение принято — черновик больше не нужен
     S.seen[n] = 1;
   }
   function decide(n, d, f){ setDecision(n, d, f); save(); refreshAll(); }
@@ -383,16 +388,16 @@ dialog .m-nav{margin-top:10px}
       html += `<section class="ph" data-ph="${ph.i}">
         <div class="ph-h">
           <button class="ph-t" data-collapse="${ph.i}"><img src="${ph.mini}" alt=""><span><b>${esc(ph.base)}</b> <span class="muted">· ${esc(ph.title)}</span><span class="prog" data-prog="${ph.i}"></span></span></button>
+          <button class="btn mini ov" data-overview="${ph.i}" title="Показать кадр целиком с рамками позиций">Показать кадр</button>
           <div class="acts2">
             <button class="btn mini g" data-bulk="ok" data-scope="ph" data-i="${ph.i}" data-label="✓ одобрить нерешённые"></button>
             <button class="btn mini r" data-bulk="bad" data-scope="ph" data-i="${ph.i}" data-label="✗ отклонить нерешённые"></button>
-            <button class="btn" data-overview="${ph.i}">Полка целиком</button>
           </div>
         </div>
         <div class="overview" hidden><div class="ov-w"><img alt="${esc(ph.base)}">${hotspotsHtml(ph)}</div>
           <div class="muted small">Номера — позиции предложения; нажмите на рамку, чтобы открыть карточку.${ph.note ? ' ' + esc(ph.note) : ''}</div></div>
-        <div class="ph-body">${ph.shelves.map((sh, k) =>
-          `<div class="shelf"><div class="shelf-h"><span>Полка ${sh.k} · ${sh.items.length} поз.</span><button class="btn mini g" data-bulk="ok" data-scope="shelf" data-i="${ph.i}" data-sh="${k}" data-label="✓ вся полка"></button></div>
+        <div class="ph-body">${ph.shelves.map(sh =>
+          `<div class="shelf"><div class="shelf-h"><span>Полка ${sh.k} · ${sh.items.length} поз.</span></div>
           <div class="grid">${sh.items.map(cardHtml).join('')}</div></div>`).join('')}</div>
       </section>`;
     });
@@ -407,13 +412,14 @@ dialog .m-nav{margin-top:10px}
   function refreshCard(it){
     const card = $('.card[data-n="' + it.n + '"]');
     if (!card) return;
-    const d = decOf(it.n), f = eff(it);
+    const d = decOf(it.n), f = eff(it), dr = !d && draftOf(it.n);
     card.classList.toggle('ok', !!d && d.d === 'ok');
     card.classList.toggle('bad', !!d && d.d === 'bad');
-    card.classList.toggle('edit', !!d && d.d === 'edit');
+    card.classList.toggle('edit', (!!d && d.d === 'edit') || !!dr);
     const st = $('.st', card);
-    st.className = 'st ' + (d ? d.d : (S.seen[it.n] ? 'seen' : ''));
-    st.textContent = d ? (d.d === 'ok' ? '✓ подтверждено' : d.d === 'bad' ? '✗ отклонено' : '✎ поправлено') : (S.seen[it.n] ? 'просмотрено' : '');
+    st.className = 'st ' + (d ? d.d : (dr ? 'edit' : (S.seen[it.n] ? 'seen' : '')));
+    st.textContent = d ? (d.d === 'ok' ? '✓ подтверждено' : d.d === 'bad' ? '✗ отклонено' : '✎ поправлено')
+                       : (dr ? '✎ черновик правки — не решено' : (S.seen[it.n] ? 'просмотрено' : ''));
     $('.name', card).textContent = f.name || it.id || 'Без названия';
     $('.meta', card).innerHTML = metaHtml(it, f);
   }
@@ -429,8 +435,7 @@ dialog .m-nav{margin-top:10px}
   function scopeItems(scope, i, sh){
     if (scope === 'all') return D.order;
     if (scope === 'rest') return D.order.filter(n => !byN.get(n).ev.length);
-    const ph = D.photos[Number(i)];
-    return scope === 'ph' ? ph.all : ph.shelves[Number(sh)].items;
+    return D.photos[Number(i)].all;                    // 'ph' — всё фото; массовых решений «по полке» нет
   }
   function progress(){
     const c = stats(), total = D.items.length, solved = c.ok + c.bad + c.edit;
@@ -449,12 +454,17 @@ dialog .m-nav{margin-top:10px}
       h.classList.toggle('bad', !!d && d.d === 'bad');
       h.classList.toggle('edit', !!d && d.d === 'edit');
     });
+    /* массовое решение — только по нерешённым позициям без черновика правки; без таких кнопка не показывается */
     $$('[data-bulk]').forEach(b => {
       if (b.dataset.armed === '1') return;
-      const free = scopeItems(b.dataset.scope, b.dataset.i, b.dataset.sh).filter(n => !decOf(n) && visible(byN.get(n)));
+      const free = bulkScope(b.dataset.scope, b.dataset.i, b.dataset.sh);
       b.textContent = b.dataset.label + (free.length ? ' (' + free.length + ')' : '');
       b.disabled = !free.length;
+      b.hidden = !free.length;
     });
+  }
+  function bulkScope(scope, i, sh){
+    return scopeItems(scope, i, sh).filter(n => !decOf(n) && !draftOf(n) && visible(byN.get(n)));
   }
   function refreshAll(){ D.items.forEach(refreshCard); applyFilter(); progress(); }
 
@@ -476,8 +486,11 @@ dialog .m-nav{margin-top:10px}
     const filtered = F.mode !== 'all' || !!F.q || !!F.kind;
     $('#shown').textContent = filtered ? 'Показано ' + shown : '';
     const free = D.order.filter(n => visible(byN.get(n)) && !decOf(n)).length;
+    const drafts = D.items.filter(it => !decOf(it.n) && draftOf(it.n)).length;
     $('#bulkInfo').textContent = (filtered ? 'В текущем отборе: ' + shown + ' ' + plural(shown, 'позиция', 'позиции', 'позиций') + ', нерешённых: ' + free
-                                              : 'Во всём предложении нерешённых: ' + free) + '. Массовое решение действует только на нерешённые позиции.';
+                                              : 'Во всём предложении нерешённых: ' + free)
+      + (drafts ? ' · с черновиком правки: ' + drafts + ' (решаются по одной: «Сохранить правку» или «Ошибка»)' : '')
+      + '. Массовое решение действует только на нерешённые позиции без черновика.';
   }
 
   /* ---- карточка (просмотр с увеличением) ---- */
@@ -507,8 +520,10 @@ dialog .m-nav{margin-top:10px}
   }
   function fillModal(){
     const it = byN.get(cur.n), e = it.ev[cur.ei], f = eff(it), ph = e ? photoBy.get(e.photo) : null, d = decOf(it.n);
-    const stCls = d ? d.d : (S.seen[it.n] ? 'seen' : '');
-    const stText = d ? (d.d === 'ok' ? '✓ подтверждено' : d.d === 'bad' ? '✗ отклонено' : '✎ поправлено') : (S.seen[it.n] ? 'просмотрено, решения нет' : '');
+    const dr = d ? null : draftOf(it.n);                // набранная, но не сохранённая правка — форма открыта с ней
+    const stCls = d ? d.d : (dr ? 'edit' : (S.seen[it.n] ? 'seen' : ''));
+    const stText = d ? (d.d === 'ok' ? '✓ подтверждено' : d.d === 'bad' ? '✗ отклонено' : '✎ поправлено')
+                     : (dr ? '✎ черновик правки — сохраните правку или отклоните' : (S.seen[it.n] ? 'просмотрено, решения нет' : ''));
     let media = '';
     if (e){
       media += `<div class="pair">
@@ -517,7 +532,7 @@ dialog .m-nav{margin-top:10px}
                   : '<div class="notag">Своего ценника в кадре нет</div>'}
         </div>
         ${ocrHtml(it, e, f)}
-        <figure class="ctx"><img src="${e.ctx}" alt="Место на полке"><figcaption>Место на полке · ${esc(e.photo)}${e.partial ? ' · срезано краем кадра' : ''} · зелёная рамка — товар, синяя — ценник, красная — сомнение. Нажмите на любую картинку, чтобы рассмотреть.</figcaption></figure>`;
+        <figure class="ctx"><img src="${e.ctx}" alt="Место на полке"><figcaption>Место на полке · ${esc(e.photo)}${e.partial ? (it.ev.every(x => x.partial) ? ' · срезан краем кадра на всех кадрах' : ' · срезано краем кадра') : ''} · зелёная рамка — товар, синяя — ценник, красная — сомнение. Нажмите на любую картинку, чтобы рассмотреть.</figcaption></figure>`;
     }
     const issues = it.issues.length ? `<div class="m-issues">${it.issues.map(x =>
       `<div class="k"><span class="kchip">${esc(KIND[x.kind] || x.kind)}</span>${x.note ? ' ' + esc(x.note) : ''}${x.alternatives && x.alternatives.length ? ` <span class="muted">(варианты: ${esc(x.alternatives.join(' / '))})</span>` : ''}${x.bbox ? ' <span class="muted">— красная рамка</span>' : ''}</div>`).join('')}</div>` : '';
@@ -529,13 +544,13 @@ dialog .m-nav{margin-top:10px}
         <div class="m-media">
           ${media}
           ${ph ? `<details class="map"><summary>Всё фото ${esc(e.photo)}</summary><div class="map-w"><img src="${ph.overview}" alt=""><div class="hl" style="left:${e.region[0] / 10}%;top:${e.region[1] / 10}%;width:${(e.region[2] - e.region[0]) / 10}%;height:${(e.region[3] - e.region[1]) / 10}%"></div>${hotspotsHtml(ph)}</div><div class="muted small">Белая рамка — где вырезан фрагмент «Место на полке»; зелёные — другие позиции этого фото.</div></details>` : ''}
-          ${it.ev.length > 1 ? `<div class="evtabs">Товар на нескольких фото: ${it.ev.map((x, i) => `<button class="chip ${i === cur.ei ? 'on' : ''}" data-ev="${i}">${esc(x.photo)}</button>`).join('')}</div>` : ''}
+          ${it.ev.length > 1 ? `<div class="evtabs">Товар на нескольких фото (лучший кадр первым): ${it.ev.map((x, i) => `<button class="chip ${i === cur.ei ? 'on' : ''}" data-ev="${i}">${esc(x.photo)}${x.partial ? ' · срезан' : ''}</button>`).join('')}</div>` : ''}
         </div>
         <div class="m-side">
           ${infoHtml(it, f)}
           ${issues}
           ${it.note ? `<div class="muted">${esc(it.note)}</div>` : ''}
-          <div class="m-edit" ${d && d.d === 'edit' ? '' : 'hidden'}>${editForm(f)}</div>
+          <div class="m-edit" ${d && d.d === 'edit' || dr ? '' : 'hidden'}>${editForm(dr ? Object.assign({price: '', code: ''}, f, dr) : f)}</div>
           <div class="m-cmt"><input class="cmt" data-m="cmt" placeholder="Комментарий (необязательно): почему ошибка или что поправлено" value="${esc(d && d.c || '')}"></div>
           <div class="m-acts">
             <button class="btn g ${d && d.d === 'ok' ? 'on' : ''}" data-m="ok">✓ Верно <kbd>Y</kbd></button>
@@ -582,27 +597,53 @@ dialog .m-nav{margin-top:10px}
     openModal(n);
   }
   /* «Верно» — с проверкой цены: позиция без цены остаётся нерешённой, пока не внесут цену.
-     next — решение из окна просмотра: после него открывается следующая нерешённая */
+     next — решение из окна просмотра: после него открывается следующая нерешённая.
+     Есть черновик правки — «Верно» сохраняет его правкой: набранное не затирается */
   function approve(n, next){
+    const dr = draftOf(n);
+    if (dr && !decOf(n)){
+      const r = normFields(dr, byN.get(n));
+      if (r.err){ openModal(n); showEdit(); return toast(r.err); }
+      decide(n, 'edit', r.f);
+      if (next) afterDecision();
+      return;
+    }
     if (needsPrice(byN.get(n))) return toast('Без цены позиция в каталог не попадает: внесите цену («Поправить») или отклоните');
     decide(n, 'ok');
     if (next) afterDecision();
   }
   function showEdit(){ $('.m-edit', $('#m')).hidden = false; $('[data-f="name"]', $('#m')).focus(); }
-  function readForm(){
-    const f = {};
-    $$('[data-f]', $('#m')).forEach(inp => { f[inp.dataset.f] = inp.value.trim(); });
-    const err = $('[data-m="err"]', $('#m'));
-    const fail = msg => { err.textContent = msg; return null; };
-    if (f.price !== ''){
+  /* значения формы → поля правки (цена — число) либо err */
+  function normFields(v, it){
+    const f = {name: v.name, volume: v.volume || '', price: v.price, code: v.code || ''};
+    const fail = msg => ({f: null, err: msg});
+    if (f.price !== '' && f.price != null){
       const p = Number(String(f.price).replace(/\s/g, '').replace(',', '.'));
       if (!(p > 0)) return fail('Цена должна быть положительным числом');
       f.price = p;
-    }
-    if (f.price === '' && needsPrice(byN.get(cur.n))) return fail('Без цены позиция в каталог не попадает — укажите цену');
+    } else f.price = '';
+    if (f.price === '' && needsPrice(it)) return fail('Без цены позиция в каталог не попадает — укажите цену');
     if (f.code !== '' && !/^\d{5,}$/.test(f.code)) return fail('Артикул — цифры');
     if (!f.name) return fail('Название не может быть пустым');
-    return f;
+    return {f: f, err: ''};
+  }
+  function formValues(){
+    const v = {};
+    $$('[data-f]', $('#m')).forEach(inp => { v[inp.dataset.f] = inp.value.trim(); });
+    return v;
+  }
+  function readForm(){
+    const r = normFields(formValues(), byN.get(cur.n));
+    if (r.err) $('[data-m="err"]', $('#m')).textContent = r.err;
+    return r.f;
+  }
+  /* набранное в форме — черновик: хранится до решения, массовое решение позицию не трогает */
+  function noteDraft(n){
+    const it = byN.get(n), v = formValues(), f = eff(it);
+    const was = {name: f.name || '', volume: f.volume || '', price: f.price == null ? '' : String(f.price), code: f.code || ''};
+    S.draft = S.draft || {};
+    if (Object.keys(was).some(k => (v[k] || '') !== was[k])) S.draft[n] = v; else delete S.draft[n];
+    save(); refreshCard(it); progress();
   }
   /* цена позиции пустая, а распознаватель её прочитал — правка одним нажатием */
   function takeOcrPrice(){
@@ -616,8 +657,10 @@ dialog .m-nav{margin-top:10px}
   let disarmTimer = null;
   function disarm(btn){ if (btn.dataset.armed === '1'){ btn.dataset.armed = ''; btn.classList.remove('armed'); } }
   function bulkClick(btn){
-    const list = scopeItems(btn.dataset.scope, btn.dataset.i, btn.dataset.sh).filter(n => !decOf(n) && visible(byN.get(n)));
-    if (!list.length) return toast('Нерешённых позиций здесь нет');
+    const list = bulkScope(btn.dataset.scope, btn.dataset.i, btn.dataset.sh);
+    if (!list.length) return toast(scopeItems(btn.dataset.scope, btn.dataset.i, btn.dataset.sh).some(n => !decOf(n) && draftOf(n))
+                                  ? 'Нерешённых здесь нет: остались только позиции с черновиком правки — решите их по одной'
+                                  : 'Нерешённых позиций здесь нет');
     if (btn.dataset.bulk === 'ok'){
       const k = list.filter(n => byN.get(n).op === 'remove').length;
       if (k && btn.dataset.armed !== '1'){            // массовое одобрение удалений — в два нажатия
@@ -666,7 +709,11 @@ dialog .m-nav{margin-top:10px}
     const report = {proposal_key: D.key, exported_at: new Date().toISOString(), decided: 0, decisions: []};
     (out.items || []).forEach((it, i) => {
       const n = i + 1, d = decOf(n);
-      if (!d) return;
+      if (!d){
+        /* набранная правка без решения в галочку не превращается — иначе позиция уйдёт в каталог без правки */
+        if (draftOf(n)) it.accept = false;
+        return;
+      }
       /* решение по позиции без цены («Верно» от прежней версии страницы) в галочку не превращается — иначе validate не пропустит файл */
       it.accept = d.d !== 'bad' && !needsPrice(it);
       if (!it.accept && d.d !== 'bad') report.no_price = (report.no_price || 0) + 1;
@@ -687,8 +734,10 @@ dialog .m-nav{margin-top:10px}
       else { const f = d.f || {}; edit.push('№' + it.n + ' ' + (f.name || it.name || it.id) + ' · ' + (f.volume || it.volume || '—') + ' · ' + money(hasPrice(f.price) ? f.price : it.price) + (f.code ? ' · арт. ' + f.code : '') + (d.c ? ' — ' + d.c : '')); }
     });
     const noPrice = D.items.filter(it => needsPrice(it) && (!decOf(it.n) || decOf(it.n).d !== 'bad')).map(it => '№' + it.n + ' ' + (it.name || it.id));
+    const drafts = D.items.filter(it => !decOf(it.n) && draftOf(it.n)).map(it => '№' + it.n + ' ' + (it.name || it.id));
     return [`Проверка глазами предложения от ${D.created}: подтверждено ${ok}, отклонено ${bad.length}, поправлено ${edit.length}, не рассмотрено ${none} (из них было отмечено ${noneOn}).`,
             bad.length ? 'Отклонено: ' + bad.join('; ') : '', edit.length ? 'Поправлено: ' + edit.join('; ') : '',
+            drafts.length ? 'Черновик правки без решения (в каталог не уходят, пока не сохранить правку): ' + drafts.join('; ') : '',
             noPrice.length ? 'Без цены — в каталог не попадут, пока не внести цену: ' + noPrice.join('; ') : ''].filter(Boolean).join('\n');
   }
   function exportProposal(){
@@ -742,7 +791,7 @@ dialog .m-nav{margin-top:10px}
       const img = $('img', $('.ov-w', ov));
       if (!img.getAttribute('src')) img.src = D.photos[Number(t.dataset.overview)].overview;
       ov.hidden = !ov.hidden;
-      t.textContent = ov.hidden ? 'Полка целиком' : 'Свернуть полку';
+      t.textContent = ov.hidden ? 'Показать кадр' : 'Свернуть кадр';
       return;
     }
     if (t.dataset.bulk) return bulkClick(t);
@@ -767,6 +816,7 @@ dialog .m-nav{margin-top:10px}
     if (e.target.id === 'q'){ F.q = e.target.value.trim().toLowerCase(); markTools(); return refreshAll(); }
     if (e.target.id === 'kind'){ F.kind = e.target.value; markTools(); return refreshAll(); }
     if (e.target.dataset.m === 'cmt' && cur) noteComment(cur.n, e.target.value);
+    if (e.target.dataset.f && cur) noteDraft(cur.n);
   });
   document.addEventListener('change', e => {
     if (e.target.type === 'checkbox' && e.target.dataset.m === 'auto') autoNext = e.target.checked;

@@ -325,6 +325,21 @@ def item_row(n, it, old):
     return row
 
 
+EDGE = 25              # рамка ближе чем EDGE промилле к краю кадра — товар срезан (как в extracted_merge.py)
+
+
+def near_edge(bbox):
+    """Рамка товара у края кадра — товар срезан (partial), даже если флаг не выставлен."""
+    return valid(bbox) and (bbox[0] <= EDGE or bbox[2] >= 1000 - EDGE or bbox[1] <= EDGE or bbox[3] >= 1000 - EDGE)
+
+
+def best_first(evidence):
+    """Кадры позиции в порядке «лучший первым»: целый вид с ценником, затем целые, срезанные краем — в конце."""
+    ev = [e for e in (evidence or []) if isinstance(e, dict)]
+    ev.sort(key=lambda e: (bool(e.get('partial')) or near_edge(e.get('bbox')), not valid(e.get('price_bbox'))))
+    return ev
+
+
 def build(args):
     with open(args.proposal, 'rb') as fh:
         raw = fh.read()
@@ -347,8 +362,8 @@ def build(args):
     photos, rows, stat = {}, [], {'ev': 0, 'tag': 0, 'snapped': 0, 'line': 0, 'ocr': 0, 'ocr_same': 0, 'nophoto': 0}
     for n, it in enumerate(items, 1):
         row = item_row(n, it, old)
-        for e in (it.get('evidence') or []):
-            if not isinstance(e, dict) or not e.get('photo'):
+        for e in best_first(it.get('evidence')):
+            if not e.get('photo'):
                 continue
             base, path = base_name(e['photo']), src.path(e['photo'])
             if not path:
@@ -376,7 +391,7 @@ def build(args):
                 tag, stat['tag'] = full_tag(rect), stat['tag'] + 1
             ctx, region, s = context_crop(img, prod, tag, [to_px(x['bbox'], size) for x in row['issues'] if x['bbox']])
             k = len(row['ev'])
-            row['ev'].append({'photo': base, 'partial': bool(e.get('partial')), 'ctx': crops.add(ctx, 'ctx-%d-%d' % (n, k), 70),
+            row['ev'].append({'photo': base, 'partial': bool(e.get('partial')) or near_edge(e.get('bbox')), 'ctx': crops.add(ctx, 'ctx-%d-%d' % (n, k), 70),
                               'pos': thumb_pos(ctx.size, region, s, prod, tag), 'region': to_units(region, size),
                               'prod': crops.add(product_crop(img, prod), 'prod-%d-%d' % (n, k), 76) if prod else None,
                               'tag': crops.add(tag_crop(img, tag), 'tag-%d-%d' % (n, k), 80) if tag else None,

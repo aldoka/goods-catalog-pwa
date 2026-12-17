@@ -21,7 +21,9 @@
   --skip-ids a,b     исключить эти id
   --no-seen          не обновлять дату проверки (блок seen)
 Без -o apply только показывает результат (dry-run). Если файл -o существует —
-сначала сохраняется .bak. Никаких коммитов и push скрипт не делает.
+сначала сохраняется .bak. «Новый» товар, который уже есть в каталоге (тот же 7-значный артикул,
+либо то же название — кириллицей или латиницей — при том же объёме), не вносится: validate предупреждает,
+apply пропускает и пишет об этом в журнале; похожий по цене и названию — только предупреждение. Никаких коммитов и push скрипт не делает.
 Крепость (abv, % об.) — отдельное поле операции new/restore/update: число от 0,5 до 96;
 при применении записывается числом и получает abv_src: "tag" (она приходит с ценника).
 """
@@ -37,7 +39,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import catalog_common as cc
-from catalog_match import issue_text, normalize_name, suggest_id, valid_bbox, volume_ml
+from catalog_match import (HIGH as DUP_SIM, LOOK_SIM, code7, issue_text, name_key, name_similarity, normalize_name,
+                           suggest_id, valid_bbox, volume_ml)
 
 OPS = ('new', 'restore', 'price', 'update', 'remove')
 OP_TITLE = {'new': 'Новые', 'restore': 'Восстановить из удалённых', 'price': 'Изменения цены',
@@ -91,17 +94,83 @@ def index_of(catalog):
 
 
 def resolve_target(it, catalog):
-    """Товар каталога для операции: по id, иначе по названию (и объёму), если совпадение единственное."""
+    """Товар каталога для операции: по id, иначе по названию (латиницей) и объёму, если совпадение единственное."""
     idx = index_of(catalog)
     pid = it.get('id')
     if isinstance(pid, str) and pid in idx:
         return idx[pid]
     if not it.get('name'):
         return None
-    name, vol = normalize_name(it.get('name')), volume_ml(it.get('volume'))
-    hits = [p for p in catalog.get('products', []) if p.get('id') and normalize_name(p.get('name')) == name
+    name, vol = name_key(it.get('name')), volume_ml(it.get('volume'))
+    hits = [p for p in catalog.get('products', []) if p.get('id') and name_key(p.get('name')) == name
             and (vol is None or volume_ml(p.get('volume')) in (None, vol))]
     return hits[0] if len(hits) == 1 else None
+
+
+def duplicate_of(it, products):
+    """Товар каталога, которым является «новый» товар, и почему (или None): совпадает 7-значный артикул, либо
+    название (кириллица и латиница — одно и то же) при том же объёме, либо название похоже не меньше чем на DUP_SIM.
+    Разные артикулы — разные товары, названия дальше не сравниваются."""
+    vi, ci = volume_ml(it.get('volume')), code7(it.get('code'))
+    best = None
+    for p in products:
+        if not isinstance(p, dict) or not p.get('id'):
+            continue
+        cp = code7(p.get('code'))
+        if ci and cp:
+            if ci == cp:
+                return p, 'артикул %s' % ci
+            continue
+        a, b = name_key(it.get('name')), name_key(p.get('name'))
+        vp = volume_ml(p.get('volume'))
+        if not (vi is None or vp is None or vi == vp):
+            continue
+        if a and a == b:
+            return p, 'название и объём'
+        s = name_similarity(normalize_name(it.get('name')), normalize_name(p.get('name')))
+        if s >= DUP_SIM and (best is None or s > best[2]):
+            best = (p, 'название (сходство %.2f)' % s, s)
+    return (best[0], best[1]) if best else None
+
+
+def lookalikes_of(it, products):
+    """Возможные дубли «нового» товара: та же цена и то же первое слово названия либо сходство от LOOK_SIM."""
+    if not _num(it.get('price')):
+        return []
+    out, na = [], name_key(it.get('name')).split()
+    for p in products:
+        if not isinstance(p, dict) or not p.get('id') or not _num(p.get('price')) or abs(p['price'] - it['price']) > 0.004:
+            continue
+        nb = name_key(p.get('name')).split()
+        s = name_similarity(normalize_name(it.get('name')), normalize_name(p.get('name')))
+        if (na and nb and na[0] == nb[0]) or s >= LOOK_SIM:
+            out.append((p, s))
+    return sorted(out, key=lambda x: (-x[1], x[0]['id']))[:3]
+
+
+def duplicate_warnings(news, products):
+    """Предупреждения о дублях среди отмеченных «новых»: уже есть в каталоге (при применении не добавляется),
+    похож на товар базы, один товар дважды среди новых."""
+    out = []
+    for it in news:
+        label = str(it.get('name') or '?')
+        dup = duplicate_of(it, products)
+        if dup:
+            p, why = dup
+            out.append('%s: тот же товар, что «%s» (%s) — совпадают %s%s; при применении добавлен не будет' % (
+                label, p.get('name'), p.get('id'), why,
+                ' (в каталоге помечен удалённым — восстановите его, а не добавляйте заново)' if p.get('deleted') else ''))
+            continue
+        for p, s in lookalikes_of(it, products):
+            out.append('%s: похож на «%s» (%s) — та же цена %s, сходство названий %.2f; проверьте, не дубль ли' % (
+                label, p.get('name'), p.get('id'), money(p.get('price')), s))
+    for i, a in enumerate(news):
+        for b in news[i + 1:]:
+            dup = duplicate_of(a, [dict(b, id='—')])
+            if dup:
+                out.append('два новых товара — один и тот же: «%s» и «%s» — совпадают %s; второй при применении добавлен не будет' % (
+                    a.get('name'), b.get('name'), dup[1]))
+    return out
 
 
 def plural(n, one, few, many):
@@ -217,6 +286,8 @@ def validate(prop, catalog):
                     total_img += len(img)
                     if len(img) > MAX_IMG:
                         warnings.append('%s: картинка-пояснение больше %d КБ' % (label, MAX_IMG // 1024))
+    news = [it for it in items if isinstance(it, dict) and it.get('op') == 'new' and is_accepted(it)]
+    warnings.extend(duplicate_warnings(news, [p for p in catalog.get('products', []) if isinstance(p, dict)]))
     seen = prop.get('seen')
     if seen is not None:
         if not isinstance(seen, dict) or not isinstance(seen.get('ids'), list):
@@ -290,6 +361,12 @@ def apply_proposal(prop, catalog, sel, date=None):
     for it in select_items(prop, sel):
         op = it['op']
         if op == 'new':
+            dup = duplicate_of(it, cat.setdefault('products', []))
+            if dup:                                 # уже есть в каталоге — дубль не создаём
+                log.append('! не добавлен — тот же товар, что «%s» (%s): совпадают %s' % (
+                    dup[0].get('name'), dup[0].get('id'), dup[1]))
+                stat['dup'] = stat.get('dup', 0) + 1
+                continue
             pid = it['id'] if it.get('id') else suggest_id(it['name'], used)
             p = {'id': pid, 'name': str(it['name']).strip(),
                  'category': it['category'] if it.get('category') in cats else 'other',
@@ -548,6 +625,8 @@ def main():
         new_cat, log, stat = apply_proposal(prop, catalog, sel, args.date)
         print('Режим: %s' % ('запись' if args.out else 'просмотр (dry-run)'))
         print('\n'.join(log) or 'Отобрано 0 операций — измените отбор (--all, --min-confidence, --include-remove …).')
+        if stat.get('dup'):
+            print('Новые товары, не добавленные как дубли товаров каталога: %d' % stat['dup'])
         for w in cc.validate_catalog(new_cat):
             print('ПРЕДУПРЕЖДЕНИЕ (каталог): %s' % w)
         if args.out:

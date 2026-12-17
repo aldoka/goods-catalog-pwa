@@ -37,6 +37,7 @@ CODE_NAME_SIM = 0.60                             # совпал 7-значный
 PRICE_RATIO = (0.4, 1.6)                        # цена вне этого диапазона к базовой — спор
 REMOVE_SHARE = 0.30                             # больше 30% удалений в категории — спор
 COVER_MATCH = 0.70                              # авто-покрытие: найдено ≥70% товаров категории
+LOOK_SIM = 0.50                                 # новый товар с таким сходством и той же ценой — возможный дубль товара базы
 
 STOP = {'the', 'of', 'and', 'de', 'la', 'le', 'di', 'da', 'a', 'an', 'y', 'и', 'в', 'во', 'с', 'со', 'к', 'на'}
 AGE_UNITS = {'лет', 'года', 'год', 'yo', 'years', 'year', 'old', 'ans', 'anos'}
@@ -62,7 +63,7 @@ KIND_TEXT = {
     'abv_conflict': 'крепость на разных фото разная', 'abv_mismatch': 'крепость на ценнике отличается от базы',
     'code_name_conflict': 'артикул совпадает, а название нет', 'match_ambiguous': 'похожи несколько товаров из базы',
     'no_match': 'в базе нет такого товара', 'edge_partial': 'товар попал в кадр частично',
-    'duplicate_suspect': 'возможный дубль с другого фото', 'low_resolution': 'мелко или размыто',
+    'duplicate_suspect': 'возможный дубль', 'low_resolution': 'мелко или размыто',
     'glare': 'блик', 'occlusion': 'закрыт другим товаром', 'currency': 'валюта не евро',
     'coverage_doubt': 'возможно, витрина снята не полностью', 'coverage_inferred': 'покрытие оценено автоматически',
     'confidence_missing': 'уверенность не указана', 'unclear': 'нечитаемо',
@@ -146,6 +147,21 @@ def slugify(name):
     return re.sub(r'[^a-z0-9]+', '-', s).strip('-')[:48].strip('-') or 'item'
 
 
+# варианты латинской записи одного звука: кириллица переводится буква в букву («Хавана» → khavana),
+# а на этикетке пишут иначе (Havana); после подстановки ключ с обеих сторон одинаков
+LATIN_FIX = (('kh', 'h'), ('ph', 'f'), ('ts', 'c'), ('kl', 'cl'), ('yu', 'u'), ('ju', 'u'), ('yo', 'o'), ('ij', 'y'),
+             ('w', 'v'))
+
+
+def name_key(s):
+    """Название к сравнимому виду латиницей: «Класична» и «Klasichna», «Хавана Клуб» и «Havana Club» дают один ключ
+    или почти один; стоп-слова и возраст снимаются и после перевода."""
+    t = slugify(normalize_name(s))
+    for a, b in LATIN_FIX:
+        t = t.replace(a, b)
+    return normalize_name(t.replace('-', ' '))
+
+
 def suggest_id(name, used):
     """Свободный id из названия: jameson-irish-whiskey, jameson-irish-whiskey-2, …"""
     base, i = slugify(name), 1
@@ -217,17 +233,27 @@ def min_conf(a, b):
 
 # --- оценка сходства ----------------------------------------------------------
 
-def name_similarity(a, b):
-    """0..1: комбинация SequenceMatcher и перекрытия токенов, с бонусом за вложенность."""
-    if not a or not b:
-        return 0.0
-    if a == b:
-        return 1.0
+def _sim(a, b):
+    """Посимвольное сходство и перекрытие слов, с бонусом за вложенность короткого названия в полное."""
     ta, tb = set(a.split()), set(b.split())
     inter = len(ta & tb)
     s = 0.55 * SequenceMatcher(None, a, b).ratio() + 0.45 * inter / len(ta | tb)
     if ta <= tb or tb <= ta:                       # короткое название на ценнике — часть полного
         s = max(s, 0.78 + 0.22 * inter / max(len(ta), len(tb)))
+    return s
+
+
+def name_similarity(a, b):
+    """0..1: комбинация SequenceMatcher и перекрытия токенов, с бонусом за вложенность. Название, записанное
+    кириллицей и латиницей («Класична» / «Klasichna»), — то же название."""
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    s = _sim(a, b)
+    ka, kb = name_key(a), name_key(b)
+    if ka and kb and (ka != a or kb != b):
+        s = max(s, 1.0 if ka == kb else _sim(ka, kb))
     return s
 
 
@@ -270,15 +296,37 @@ def decide(best, second):
     return 'ambiguous' if best >= MIN_SCORE else 'none'
 
 
+def _variant_apart(same, new):
+    """Две записи претендуют на один товар базы, но это разные варианты товара: объёмы разные, или название
+    одной — только часть названия другой («Jim Beam» против «Jim Beam Honey»). Слитая с соседом запись
+    исчезает из предложения. Возвращает запись, которую отделить (в новый товар со спором), или None.
+    Товару базы принадлежит надёжная запись; если обе ненадёжные — первая."""
+    sure_same = same['verdict'] == 'certain' and new['verdict'] != 'certain'
+    sure_new = new['verdict'] == 'certain' and same['verdict'] != 'certain'
+    if not (sure_same or sure_new):
+        if same['verdict'] == 'certain' or new['verdict'] == 'certain':
+            return None                                    # обе надёжные — тот же товар, читанный дважды
+        sure_same, sure_new, other = False, False, new
+    else:
+        other = new if sure_same else same
+    ta, tb = (set(name_key(r['it'].get('name')).split()) for r in (same, new))
+    va, vb = (volume_ml(r['it'].get('volume')) for r in (same, new))
+    diff_name = bool(ta) and bool(tb) and ta != tb and (ta < tb or tb < ta)
+    diff_vol = va is not None and vb is not None and va != vb
+    if (diff_name and (sure_same or sure_new)) or diff_vol:
+        return other
+    return None
+
+
 # --- сборка предложения -------------------------------------------------------
 
 def _dedup(items):
-    """Одна и та же позиция на нескольких фото → одна запись (сравнение по названию и объёму)."""
+    """Одна и та же позиция на нескольких фото → одна запись (сравнение по названию латиницей и объёму)."""
     out, index = [], {}
     for it in items:
         if not isinstance(it, dict):
             continue
-        key = (normalize_name(it.get('name')), volume_ml(it.get('volume')))
+        key = (name_key(it.get('name')), volume_ml(it.get('volume')))
         first = index.get(key) if key[0] else None
         if first is None:
             out.append(dict(it))
@@ -289,14 +337,95 @@ def _dedup(items):
     return out
 
 
+def _kinds(it):
+    return {i.get('kind') for i in it.get('issues') or [] if isinstance(i, dict)}
+
+
+# каких полей касается каждое замечание распознавателя. Надёжное чтение поля на одном фото снимает
+# замечания другого фото об этом поле: там товар срезан краем кадра или ценник за кадром — поле
+# просто не читалось, а не прочиталось иначе
+FIELD_ISSUES = {
+    'name': ('name_unclear', 'name_unknown'),
+    'volume': ('volume_unknown', 'volume_unclear'),
+    'price': ('price_unknown', 'price_invalid', 'price_unclear', 'price_conflict', 'price_ocr_uncertain',
+              'tag_ambiguous'),
+    'code': ('code_unclear', 'code_unreadable', 'code_conflict', 'code_name_conflict'),
+}
+VIEW_ISSUES = ('glare', 'low_resolution', 'occlusion', 'edge_partial')   # условия съёмки, не результат чтения
+FIELD_KINDS = set(k for ks in FIELD_ISSUES.values() for k in ks)
+
+
+def _reliable(it, field):
+    """Запись прочитала поле надёжно: значение есть и замечаний об этом поле нет."""
+    if _kinds(it) & set(FIELD_ISSUES[field]):
+        return False
+    if field == 'name':
+        return bool(str(it.get('name') or '').strip())
+    if field == 'volume':
+        return volume_ml(it.get('volume')) is not None
+    if field == 'price':
+        return _num(it.get('price')) and it['price'] > 0
+    return code7(it.get('code')) is not None and it.get('code_confidence') == 'high'
+
+
+def _merged_issues(a, b, rel):
+    """Замечания двух записей одного товара: где поле прочитано надёжно (rel) — замечания об этом поле
+    не переносятся; замечания о съёмке уходят вместе с последним замечанием о поле своей записи.
+    Повторы (вид, пояснение, рамка, варианты) схлопываются."""
+    out, seen = [], set()
+    for issues in (a, b):
+        had = any(isinstance(i, dict) and i.get('kind') in FIELD_KINDS for i in issues)
+        kept = []
+        for i in issues:
+            if isinstance(i, dict) and any(i.get('kind') in kinds and rel[f] for f, kinds in FIELD_ISSUES.items()):
+                continue
+            kept.append(i)
+        if had and not any(isinstance(i, dict) and i.get('kind') in FIELD_KINDS for i in kept):
+            kept = [i for i in kept if not (isinstance(i, dict) and i.get('kind') in VIEW_ISSUES)]
+        for i in kept:
+            key = (i.get('kind'), str(i.get('note') or ''), tuple(i.get('bbox') or ()),
+                   tuple(i.get('alternatives') or ()), tuple(i.get('candidates') or ())) if isinstance(i, dict) \
+                else repr(i)
+            if key not in seen:
+                seen.add(key)
+                out.append(i)
+    return out
+
+
+def _whole(it):
+    """Хотя бы один кадр записи показывает товар целиком (не partial)."""
+    return any(isinstance(e, dict) and not e.get('partial') for e in it.get('evidence') or [])
+
+
+def _source(first, it, field):
+    """Чьё значение поля взять: у записи, прочитавшей его надёжно; обе прочитали — у записи с целым кадром;
+    иначе — у первой."""
+    if _reliable(it, field) and (not _reliable(first, field) or (_whole(it) and not _whole(first))):
+        return it
+    return first
+
+
 def _merge_items(first, it):
-    """it — то же самое, что first, на другом фото: собрать свидетельства вместе."""
-    first['evidence'] = (first.get('evidence') or []) + (it.get('evidence') or [])
-    first['issues'] = (first.get('issues') or []) + (it.get('issues') or [])
+    """it — то же самое, что first, на другом фото: собрать свидетельства вместе.
+
+    Полный вид товара главный: его кадры стоят первыми, его название, объём и артикул — в записи,
+    когда у другого кадра они не читались. Замечания записи, у которой поле не читалось, в общую
+    запись не переходят (FIELD_ISSUES); разные цены или крепость — не выбираем, а помечаем
+    (duplicate_price_conflict, abv_conflict)."""
+    src = {f: _source(first, it, f) for f in ('name', 'volume', 'code')}
+    rel = {f: (_reliable(first, f) or _reliable(it, f)) for f in FIELD_ISSUES}
+    first['evidence'] = sorted((first.get('evidence') or []) + (it.get('evidence') or []),
+                               key=lambda e: bool(e.get('partial')))      # полный вид первым
+    first['issues'] = _merged_issues(first.get('issues') or [], it.get('issues') or [], rel)
     c1, c2 = clean_conf(first.get('confidence')), clean_conf(it.get('confidence'))
     if c2 and (c1 is None or CONF_ORDER[c2] > CONF_ORDER[c1]):
         first['confidence'] = c2
-    for k in ('name', 'volume', 'code', 'category', 'country'):
+    for field, s in src.items():
+        if s.get(field) and (s is it or not first.get(field)):
+            first[field] = s[field]
+            if field == 'code':
+                first['code_confidence'] = s.get('code_confidence')
+    for k in ('category', 'country'):
         if not first.get(k) and it.get(k):
             first[k] = it[k]
     a1, a2 = first.get('abv'), it.get('abv')
@@ -368,13 +497,21 @@ def build_proposal(extracted, snap, date=None):
                             'price': p.get('price'), 'deleted': bool(p.get('deleted')), 'score': round(s, 3)}
                            for s, p in scored[:3] if s > 0]})
 
-    # 2) несколько записей к одному товару — объединить
-    by_target, unmatched = {}, []
+    # 2) несколько записей к одному товару — объединить; запись — другой вариант товара (другой объём
+    #    или название — только часть названия надёжной записи) отделить: слитая, она исчезает из предложения,
+    #    а её цена даёт соседу ложный спор («Jim Beam» против «Jim Beam Honey»)
+    by_target, unmatched, apart = {}, [], []
     for a in assessed:
         if a['verdict'] == 'none':
             unmatched.append(a)
         elif a['best']['id'] in by_target:
             same = by_target[a['best']['id']]
+            other = _variant_apart(same, a)
+            if other is not None:
+                other['apart'] = True
+                apart.append(other)
+                by_target[a['best']['id']] = a if other is same else same
+                continue
             _merge_items(same['it'], a['it'])
             same['notes'] = sorted(set(same['notes']) | set(a['notes']))
         else:
@@ -489,10 +626,41 @@ def build_proposal(extracted, snap, date=None):
 
     # 4) новые товары
     used = set(p['id'] for p in prods)
-    for a in unmatched:
+    # новый товар, похожий на товар базы без надёжного совпадения (спорная правка, удаление, удержан): та же
+    # цена и первое слово названия или заметное сходство. Чаще всего это один товар под двумя названиями —
+    # на ценнике строка магазина, в базе название с этикетки, а целый кадр на фото прочитан иначе, чем срезанный.
+    # Скрипт не склеивает и молча дубль не создаёт: операция получает duplicate_suspect, уверенность не выше
+    # medium и снятую галочку; кандидаты — и в отчёте (new_lookalikes). Решает владелец по карточке
+    sure = {tid for tid, a in by_target.items() if a['verdict'] == 'certain'}
+
+    def lookalikes(it):
+        if not _num(it.get('price')) or it['price'] <= 0:
+            return []
+        na = name_key(it.get('name')).split()
+        out = []
+        for p in prods:
+            if p['id'] in sure or p.get('deleted') or not _num(p.get('price')) or abs(p['price'] - it['price']) > 0.004:
+                continue
+            nb = name_key(p.get('name')).split()
+            s = name_similarity(' '.join(na), ' '.join(nb))
+            if (na and nb and na[0] == nb[0]) or s >= LOOK_SIM:
+                out.append((s, p))
+        return sorted(out, key=lambda x: (-x[0], x[1]['id']))[:3]
+
+    look = []
+    for a in unmatched + apart:
         it = a['it']
         conf_it = clean_conf(it.get('confidence')) or 'medium'
         gen = [] if clean_conf(it.get('confidence')) else [{'kind': 'confidence_missing'}]
+        if a.get('apart'):                                 # другой вариант под близким названием — не сливается молча
+            tgt = by_target[a['best']['id']]['best']
+            others = [p for p in prods if p['id'] != tgt['id'] and score_item(it, p)[0] >= MIN_SCORE][:2]
+            gen.append({'kind': 'match_ambiguous', 'candidates': [tgt['id']] + [p['id'] for p in others],
+                        'note': 'другой вариант товара «%s» (%s): %s — проверьте, тот ли это товар под другим '
+                                'названием или отдельная позиция' % (
+                                    tgt.get('name'), tgt['id'],
+                                    'название короче' if set(name_key(it.get('name')).split()) < set(name_key(tgt.get('name')).split())
+                                    else 'объём %s против %s в базе' % (it.get('volume') or '—', tgt.get('volume') or '—'))})
         if it.get('currency') and str(it['currency']).upper() not in ('EUR', '€', 'ЕВРО'):
             gen.append({'kind': 'currency', 'note': 'на ценнике цена в %s' % it['currency']})
         name = str(it.get('name') or '').strip()
@@ -500,6 +668,20 @@ def build_proposal(extracted, snap, date=None):
             gen.append({'kind': 'name_unknown'})
         if not _num(it.get('price')) or it['price'] <= 0:
             gen.append({'kind': 'price_unknown' if it.get('price') is None else 'price_invalid'})
+        near = lookalikes(it)
+        if near:
+            top = near[0][1]
+            vi, vp = volume_ml(it.get('volume')), volume_ml(top.get('volume'))
+            same_vol = vi is None or vp is None or vi == vp
+            gen.append({'kind': 'duplicate_suspect', 'candidates': [p['id'] for _, p in near],
+                        'note': 'похож на товар базы без надёжного совпадения «%s» (%s): та же цена %s, %s — '
+                                'проверьте, не тот ли это товар под другим названием' % (
+                                    top.get('name'), top['id'], money(it['price']),
+                                    'объём тот же' if same_vol else 'объём другой (%s против %s в базе)' % (
+                                        it.get('volume') or '—', top.get('volume') or '—'))})
+            look.append({'name': name, 'volume': it.get('volume'), 'price': it['price'],
+                         'evidence': sanitize_evidence(it.get('evidence'))[:1],
+                         'candidates': [[p['id'], p.get('name'), p.get('volume'), round(s, 3)] for s, p in near]})
         o = emit(it, 'new', conf_it, gen)
         o['name'] = name or 'Без названия'
         if not name:
@@ -517,6 +699,9 @@ def build_proposal(extracted, snap, date=None):
             o['code'] = digits(it['code'])
         o['id'] = suggest_id(name, used)
         used.add(o['id'])
+    report['new_lookalikes'] = look
+    report['variants_apart'] = [{'name': a['it'].get('name'), 'volume': a['it'].get('volume'), 'price': a['it'].get('price'),
+                                 'like': by_target[a['best']['id']]['best'].get('name')} for a in apart]
 
     # 5) чего нет на фото — только в снятых полностью категориях
     matched_ids = set(by_target)
@@ -527,6 +712,18 @@ def build_proposal(extracted, snap, date=None):
             for p in prods:
                 if p['id'] != a['best']['id'] and score_item(a['it'], p)[0] >= MIN_SCORE:
                     hold.add(p['id'])
+    # срезанные краем кадра товары, которые не опознать (extracted_merge: edge_unidentified): «похоже на…»
+    # от них — не повод ни для правки товара базы, ни для его удаления; похожие товары базы — на удержании
+    edge = []
+    for e in extracted.get('edge_unidentified') or []:
+        if not isinstance(e, dict) or not str(e.get('name') or '').strip():
+            continue
+        probe = {'name': e['name'], 'volume': e.get('volume'), 'code': e.get('code')}
+        scored = sorted(((score_item(probe, p)[0], p) for p in prods), key=lambda x: -x[0])
+        near = [(p['id'], p.get('name'), round(s, 3)) for s, p in scored[:3] if s >= MIN_SCORE]
+        hold.update(x[0] for x in near)
+        edge.append({'name': e['name'], 'photo': e.get('photo'), 'note': e.get('note'), 'candidates': near})
+    report['edge_unidentified'] = edge
     report['hold_ids'] = sorted(hold)
     active = [p for p in prods if not p.get('deleted')]
     per_cat = defaultdict(list)
@@ -613,6 +810,17 @@ def main():
     print('новых %d · восстановить %d · цены %d · правки %d · удалить %d · проверено без изменений %d · спорных %d' % (
         s['new'], s['restore'], s['price'], s['update'], s['remove'], s['seen'], s['disputes']))
     print('Отчёт сопоставления: %s' % args.report)
+    if report.get('new_lookalikes'):
+        print('Новые товары, похожие на товар базы без надёжного совпадения (та же цена): %d — у них замечание '
+              'duplicate_suspect и снятая галочка; сверь по карточкам, не тот ли это товар под другим названием '
+              '(match-report: new_lookalikes).' % len(report['new_lookalikes']))
+    if report.get('variants_apart'):
+        print('Другой вариант под близким названием (с товаром базы не слит): %d — новый товар с замечанием '
+              'match_ambiguous и снятой галочкой; сверь по карточкам, не тот ли это товар под другим названием '
+              '(match-report: variants_apart).' % len(report['variants_apart']))
+    if report.get('edge_unidentified'):
+        print('Срезаны краем кадра и не опознаны: %d — в сопоставлении не участвовали; похожие товары базы '
+              'не предлагаются к удалению (match-report: edge_unidentified).' % len(report['edge_unidentified']))
     if proposal.get('note'):
         print(proposal['note'])
 
