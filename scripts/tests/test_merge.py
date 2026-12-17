@@ -83,8 +83,8 @@ def test_same_code_incompatible_names_not_merged(tmp_path):
 
 
 def test_same_code_different_volume_not_merged(tmp_path):
-    f1 = write_items(tmp_path, A, [item('Sierra Lime', 15.0, A, code='2120569', volume='0.5 л')])
-    f2 = write_items(tmp_path, B, [item('Sierra Lime', 15.0, B, code='2120569', volume='1 л')])
+    f1 = write_items(tmp_path, A, [item('Sierra Lime', 17.8, A, code='9000004', volume='0.5 л')])
+    f2 = write_items(tmp_path, B, [item('Sierra Lime', 17.8, B, code='9000004', volume='1 л')])
     code, out = run(tmp_path, [f1, f2])
     assert code == 1 and len(out['items']) == 2
 
@@ -108,18 +108,18 @@ def test_set_is_not_merged_with_bottle_of_same_name(tmp_path):
 
 
 def test_code_and_name_chains_merge_into_one(tmp_path):
-    f1 = write_items(tmp_path, A, [item('Sierra Lime', 15.0, A, code='2120569')])
-    f2 = write_items(tmp_path, B, [item('Sierra Lime Tequila', 15.0, B, code='2120569')])
-    f3 = write_items(tmp_path, 'IMG_0291.JPG', [item('Sierra Lime', 15.0, 'IMG_0291.JPG')])
+    f1 = write_items(tmp_path, A, [item('Sierra Lime', 17.8, A, code='9000004')])
+    f2 = write_items(tmp_path, B, [item('Sierra Lime Tequila', 17.8, B, code='9000004')])
+    f3 = write_items(tmp_path, 'IMG_0291.JPG', [item('Sierra Lime', 17.8, 'IMG_0291.JPG')])
     _, out = run(tmp_path, [f1, f2, f3])
-    assert len(out['items']) == 1 and len(out['items'][0]['evidence']) == 3 and out['items'][0]['code'] == '2120569'
+    assert len(out['items']) == 1 and len(out['items'][0]['evidence']) == 3 and out['items'][0]['code'] == '9000004'
 
 
 # --- объём в названии -----------------------------------------------------------------------------
 
 def test_volume_tail_moved_to_volume_or_stripped(tmp_path):
-    f1 = write_items(tmp_path, A, [item('Mozart Chocolate 0.5 л', 12.0, A, volume=None),
-                                   item('Mozart Cream 1 л', 17.5, A, volume='1 л'),
+    f1 = write_items(tmp_path, A, [item('Mozart Chocolate 0.5 л', 13.1, A, volume=None),
+                                   item('Mozart Cream 1 л', 14.3, A, volume='1 л'),
                                    item('Minttu 50мл', 3.9, A, volume=None)])
     code, out = run(tmp_path, [f1])
     by = {i['name']: i for i in out['items']}
@@ -194,7 +194,7 @@ def test_validate_long_names_are_not_confused():
     """Разные позиции, названия которых одинаковы в первых сорока знаках («…рецепт» и «…рецепт (декор. кожей)»),
     с разными артикулами — проверка не требует их склеивать; один артикул у разных названий — по-прежнему ошибка."""
     a = good(name='Водка «Брест-Литовск» Классический рецепт', volume='1 л', code='1100558', code_confidence='high')
-    b = good(name='Водка «Брест-Литовск» Классический рецепт (декор. кожей)', volume='1 л', code='1100502', code_confidence='high')
+    b = good(name='Водка «Брест-Литовск» Классический рецепт (декор. кожей)', volume='1 л', code='9000006', code_confidence='high')
     assert 'артикул' not in errs(a, b)
     assert 'уже использован' in errs(a, good(name='Другая водка', volume='1 л', code='1100558', code_confidence='high'))
 
@@ -335,15 +335,15 @@ def cut_item(name, photo, bbox=(0, 300, 60, 645), **extra):
 def test_cut_copy_does_not_spoil_full_view(tmp_path):
     """Срезанная запись без цены и названия — свидетельство полного вида, а не спор: данные берутся
     у полного вида, замечания срезанного не переходят, полный кадр стоит первым."""
-    full = item('Nikka 41.4%', 32.0, B, code='2110276', volume='0.5 л', abv=41.4)
+    full = item('Nikka 41.4%', 33.1, B, code='9000007', volume='0.5 л', abv=41.4)
     cut = cut_item('Nikka', A, issues=[{'kind': 'price_unknown', 'note': 'ценник за краем кадра'},
                                        {'kind': 'volume_unknown', 'note': 'объём не виден'},
                                        {'kind': 'low_resolution', 'note': 'мелко'}])
-    cut['code'], cut['code_confidence'] = '2110276', 'low'
+    cut['code'], cut['code_confidence'] = '9000007', 'low'
     code, out = run(tmp_path, [write_items(tmp_path, A, [cut]), write_items(tmp_path, B, [full])])
     assert code == 0 and len(out['items']) == 1
     it = out['items'][0]
-    assert (it['name'], it['volume'], it['price'], it['confidence']) == ('Nikka 41.4%', '0.5 л', 32.0, 'high')
+    assert (it['name'], it['volume'], it['price'], it['confidence']) == ('Nikka 41.4%', '0.5 л', 33.1, 'high')
     assert it['code_confidence'] == 'high'                              # артикул — с уверенностью записи, где он прочитан
     assert not it['issues'] and not out.get('edge_unidentified')
     assert [(e['photo'], bool(e.get('partial'))) for e in it['evidence']] == [(B, False), (A, True)]
@@ -362,8 +362,8 @@ def test_unpriced_copy_merges_as_evidence(tmp_path):
 
 def test_merge_keeps_real_disputes(tmp_path):
     """Конфликт цен и крепости слияние не снимает; замечание одиночной записи — тоже."""
-    f1 = write_items(tmp_path, A, [item('Sierra Lime', 15.0, A, code='2120569', abv=38)])
-    f2 = write_items(tmp_path, B, [item('Sierra Lime', 16.0, B, code='2120569', abv=40)])
+    f1 = write_items(tmp_path, A, [item('Sierra Lime', 17.8, A, code='9000004', abv=38)])
+    f2 = write_items(tmp_path, B, [item('Sierra Lime', 16.0, B, code='9000004', abv=40)])
     _, out = run(tmp_path, [f1, f2])
     assert {i['kind'] for i in out['items'][0]['issues']} == {'duplicate_price_conflict', 'abv_conflict'}
     alone = item('Grey Goose', 32.9, A, issues=[{'kind': 'name_unclear', 'note': 'этикетка в тени'}])
@@ -375,11 +375,11 @@ def test_merge_takes_name_and_code_from_reliable_copy(tmp_path):
     """Название — у записи, прочитавшей его надёжно; артикул приходит вместе с её уверенностью."""
     short = cut_item('Nikka', A, issues=[{'kind': 'price_unknown', 'note': 'ценник за краем кадра'},
                                          {'kind': 'name_unclear', 'note': 'видно только «…KKA»'}])
-    short['code'], short['code_confidence'] = '2110276', 'low'
-    full = item('Nikka 41.4%', 32.0, B, code='2110276', volume='0.5 л')
+    short['code'], short['code_confidence'] = '9000007', 'low'
+    full = item('Nikka 41.4%', 33.1, B, code='9000007', volume='0.5 л')
     _, out = run(tmp_path, [write_items(tmp_path, A, [short]), write_items(tmp_path, B, [full])])
     it = out['items'][0]
-    assert (it['name'], it['code'], it['code_confidence'], it['issues']) == ('Nikka 41.4%', '2110276', 'high', [])
+    assert (it['name'], it['code'], it['code_confidence'], it['issues']) == ('Nikka 41.4%', '9000007', 'high', [])
 
 
 def test_frame_edge_marks_partial(tmp_path):

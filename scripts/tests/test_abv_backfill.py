@@ -67,14 +67,14 @@ def test_abv_range_and_numbers():
 
 def prods():
     return [
-        {'id': 'v1', 'name': 'Absolut Vodka', 'category': 'vodka', 'volume': '1 л', 'price': 13.7},
-        {'id': 'v2', 'name': 'Absolut Vodka', 'category': 'vodka', 'volume': '0.5 л', 'price': 8.0},
-        {'id': 'v3', 'name': 'Danzka Forty', 'category': 'vodka', 'volume': '1 л', 'price': 9.7, 'code': '2100028'},
-        {'id': 'v4', 'name': 'Jameson', 'category': 'whiskey', 'volume': '1 л', 'price': 21.0},
-        {'id': 'v5', 'name': 'Jameson (набор 2 × 1 л)', 'category': 'whiskey', 'volume': '2 × 1 л', 'price': 39.0},
-        {'id': 'v6', 'name': 'Courvoisier VSOP', 'category': 'cognac', 'volume': '1 л', 'price': 48.0},
-        {'id': 'v7', 'name': 'Vodka Divine (подарочная коробка)', 'category': 'vodka', 'volume': '', 'price': 11.5},
-        {'id': 'v8', 'name': 'Glen Grant 12 (набор с 2 стаканами)', 'category': 'whiskey', 'volume': '0.7 л', 'price': 37.0},
+        {'id': 'v1', 'name': 'Absolut Vodka', 'category': 'vodka', 'volume': '1 л', 'price': 18.9},
+        {'id': 'v2', 'name': 'Absolut Vodka', 'category': 'vodka', 'volume': '0.5 л', 'price': 7.6},
+        {'id': 'v3', 'name': 'Danzka Forty', 'category': 'vodka', 'volume': '1 л', 'price': 9.4, 'code': '9000003'},
+        {'id': 'v4', 'name': 'Jameson', 'category': 'whiskey', 'volume': '1 л', 'price': 19.6},
+        {'id': 'v5', 'name': 'Jameson (набор 2 × 1 л)', 'category': 'whiskey', 'volume': '2 × 1 л', 'price': 44.6},
+        {'id': 'v6', 'name': 'Courvoisier VSOP', 'category': 'cognac', 'volume': '1 л', 'price': 42.3},
+        {'id': 'v7', 'name': 'Vodka Divine (подарочная коробка)', 'category': 'vodka', 'volume': '', 'price': 10.4},
+        {'id': 'v8', 'name': 'Glen Grant 12 (набор с 2 стаканами)', 'category': 'whiskey', 'volume': '0.7 л', 'price': 34.6},
     ]
 
 
@@ -83,38 +83,38 @@ def tag(line, price=None, code=None, bbox=None):
 
 
 def test_link_by_code_is_authoritative():
-    prod, how, reason, note = ab.link_tag(tag('Водка Danzka Red 1л,40%', 9.7, '2100028'), prods())
+    prod, how, reason, note = ab.link_tag(tag('Водка Danzka Red 1л,40%', 9.4, '9000003'), prods())
     assert prod['id'] == 'v3' and how == 'code' and not reason and not note         # название другое — артикул главнее
-    prod, how, _, _ = ab.link_tag(tag('Водка Danzka Red 1л,40%', 12.0, '2100028'), prods())
+    prod, how, _, _ = ab.link_tag(tag('Водка Danzka Red 1л,40%', 12.0, '9000003'), prods())
     assert prod['id'] == 'v3' and how == 'code'                                      # цену не сверяем: артикул — ключ
     prod, _, reason, _ = ab.link_tag(tag('Виски X 1л 40%', 20.0, '9999999'), prods())
     assert prod is None and 'нет похожего' in reason                                 # чужого артикула нет в базе — не помеха
 
 
 def test_link_by_name_and_volume():
-    prod, how, reason, _ = ab.link_tag(tag('Водка Absolut Vodka 0,5л,40%', 8.0), prods())
+    prod, how, reason, _ = ab.link_tag(tag('Водка Absolut Vodka 0,5л,40%', 7.6), prods())
     assert prod['id'] == 'v2' and how == 'line'                                      # объём различает 0,5 и 1 л
-    prod, _, reason, _ = ab.link_tag(tag('Водка Absolut Vodka 40%', 8.0), prods())
+    prod, _, reason, _ = ab.link_tag(tag('Водка Absolut Vodka 40%', 7.6), prods())
     assert prod is None and 'близки и другие' in reason                              # без объёма — не угадываем
-    prod, _, reason, _ = ab.link_tag(tag('Водка Absolut Blue 0,5л,40%', 8.0), prods())
+    prod, _, reason, _ = ab.link_tag(tag('Водка Absolut Blue 0,5л,40%', 7.6), prods())
     assert prod is None and 'нет похожего' in reason                                 # «Blue» в названии базы нет
-    items = [{'name': 'Absolut Vodka', 'volume': '0.5 л', 'price': 8.0, 'boxes': [[10, 10, 60, 40]]}]
-    prod, how, reason, _ = ab.link_tag(tag('Водка Absolut Blue 0,5л,40%', 8.0, bbox=[10, 10, 60, 40]), prods(), items)
+    items = [{'name': 'Absolut Vodka', 'volume': '0.5 л', 'price': 7.6, 'boxes': [[10, 10, 60, 40]]}]
+    prod, how, reason, _ = ab.link_tag(tag('Водка Absolut Blue 0,5л,40%', 7.6, bbox=[10, 10, 60, 40]), prods(), items)
     assert prod['id'] == 'v2' and how == 'item' and not reason                       # нашлось по позиции сопоставления
-    prod, how, _, _ = ab.link_tag(tag('Водка Absolut Blue 0,5л,40%', 8.0, bbox=[10, 12, 60, 42]), prods(), items)
+    prod, how, _, _ = ab.link_tag(tag('Водка Absolut Blue 0,5л,40%', 7.6, bbox=[10, 12, 60, 42]), prods(), items)
     assert prod['id'] == 'v2'                                                        # рамка с небольшим сдвигом — та же
-    prod, _, reason, _ = ab.link_tag(tag('Водка Absolut Blue 0,5л,40%', 8.0, bbox=[10, 200, 60, 240]), prods(), items)
+    prod, _, reason, _ = ab.link_tag(tag('Водка Absolut Blue 0,5л,40%', 7.6, bbox=[10, 200, 60, 240]), prods(), items)
     assert prod is None                                                               # рамка другая — ценник ничей
 
 
 def test_link_rejected_when_price_or_category_disagrees():
     prod, _, reason, _ = ab.link_tag(tag('Виски Jameson 1л 40%', 22.0), prods())
-    assert prod is None and 'цена другая' in reason and '22,00' in reason and '21,00' in reason
+    assert prod is None and 'цена другая' in reason and '22,00' in reason and '19,60' in reason
     box = [5, 5, 50, 30]
-    items = [{'name': 'Danzka Forty', 'volume': '1 л', 'price': 9.7, 'boxes': [box]}]
-    prod, _, reason, _ = ab.link_tag(tag('Вино ... 1.0л 12%', 9.7, bbox=box), prods(), items)
+    items = [{'name': 'Danzka Forty', 'volume': '1 л', 'price': 9.4, 'boxes': [box]}]
+    prod, _, reason, _ = ab.link_tag(tag('Вино ... 1.0л 12%', 9.4, bbox=box), prods(), items)
     assert prod is None and 'другой категории' in reason                             # строка соседнего ценника под водкой
-    prod, how, _, _ = ab.link_tag(tag('Водка ... 1.0л 40%', 9.7, bbox=box), prods(), items)
+    prod, how, _, _ = ab.link_tag(tag('Водка ... 1.0л 40%', 9.4, bbox=box), prods(), items)
     assert prod['id'] == 'v3' and how == 'item'                                      # родное слово сходится — связь есть
 
 
@@ -122,28 +122,28 @@ def test_link_line_vs_item_resolved_by_price():
     """Строка «Набор виски Jameson 2х1л» по объёму расходится с обычным Jameson 1 л: связь по строке
     не возникает, набор связывает позиция сопоставления — при цене набора и на ценнике."""
     box = [100, 100, 160, 130]
-    items = [{'name': 'Jameson (набор 2 × 1 л)', 'volume': '2 × 1 л', 'price': 39.0, 'boxes': [box]}]
-    prod, how, reason, _ = ab.link_tag(tag('Набор виски Jameson 2х1л 40%', 39.0, bbox=box), prods(), items)
+    items = [{'name': 'Jameson (набор 2 × 1 л)', 'volume': '2 × 1 л', 'price': 44.6, 'boxes': [box]}]
+    prod, how, reason, _ = ab.link_tag(tag('Набор виски Jameson 2х1л 40%', 44.6, bbox=box), prods(), items)
     assert prod['id'] == 'v5' and how == 'item' and not reason
     same = [dict(p) for p in prods()]
-    next(p for p in same if p['id'] == 'v5')['price'] = 21.0
-    prod, _, reason, _ = ab.link_tag(tag('Набор виски Jameson 2х1л 40%', 39.0, bbox=box), same, items)
-    assert prod is None and 'цена другая' in reason                                  # у набора 21, на ценнике 39
-    prod, how, reason, _ = ab.link_tag(tag('Набор виски Jameson 2х1л 40%', 21.0, bbox=box), same, items)
+    next(p for p in same if p['id'] == 'v5')['price'] = 19.6
+    prod, _, reason, _ = ab.link_tag(tag('Набор виски Jameson 2х1л 40%', 44.6, bbox=box), same, items)
+    assert prod is None and 'цена другая' in reason                                  # у набора 19,6, на ценнике 44,6
+    prod, how, reason, _ = ab.link_tag(tag('Набор виски Jameson 2х1л 40%', 19.6, bbox=box), same, items)
     assert prod['id'] == 'v5' and how == 'item' and not reason
 
 
 def test_link_item_path_needs_compatible_line_and_reports_age():
     box = [1, 1, 20, 20]
-    items = [{'name': 'Courvoisier VSOP', 'volume': '1 л', 'price': 48.0, 'boxes': [box]}]
-    prod, _, reason, _ = ab.link_tag(tag('Tosolini C... VVIP 40% 1.0л', 48.0, bbox=box), prods(), items)
+    items = [{'name': 'Courvoisier VSOP', 'volume': '1 л', 'price': 42.3, 'boxes': [box]}]
+    prod, _, reason, _ = ab.link_tag(tag('Tosolini C... VVIP 40% 1.0л', 42.3, bbox=box), prods(), items)
     assert prod is None and 'не похожа' in reason
-    prod, how, reason, _ = ab.link_tag(tag('Коньяк ... VSOP 40% 1л', 48.0, bbox=box), prods(), items)
+    prod, how, reason, _ = ab.link_tag(tag('Коньяк ... VSOP 40% 1л', 42.3, bbox=box), prods(), items)
     assert prod['id'] == 'v6' and how == 'item' and not reason                       # строка обрезана — верим сопоставлению
-    items = [{'name': 'Glen Grant 12 (набор с 2 стаканами)', 'volume': '0.7 л', 'price': 37.0, 'boxes': [box]}]
-    prod, how, _, note = ab.link_tag(tag('Набор виски Glen Grant 10 Years с 2 стаканами 40% 0,7л', 37.0, bbox=box), prods(), items)
+    items = [{'name': 'Glen Grant 12 (набор с 2 стаканами)', 'volume': '0.7 л', 'price': 34.6, 'boxes': [box]}]
+    prod, how, _, note = ab.link_tag(tag('Набор виски Glen Grant 10 Years с 2 стаканами 40% 0,7л', 34.6, bbox=box), prods(), items)
     assert prod['id'] == 'v8' and how == 'item' and 'Glen Grant 10 Years' in note and 'Glen Grant 12' in note
-    prod, how, _, note = ab.link_tag(tag('Набор: виски Glen Grant 12 Years с 2 стаканами 40% 0,7л', 37.0, bbox=box), prods(), items)
+    prod, how, _, note = ab.link_tag(tag('Набор: виски Glen Grant 12 Years с 2 стаканами 40% 0,7л', 34.6, bbox=box), prods(), items)
     assert prod['id'] == 'v8' and how == 'line+item' and not note                    # 2 стакана — не возраст
 
 
@@ -182,16 +182,16 @@ def test_position_volume_proposal():
 BOXES = {0: [10, 10, 60, 40], 1: [100, 100, 160, 130], 2: [200, 200, 260, 240], 3: [300, 300, 360, 340], 4: [400, 400, 460, 440],
          5: [500, 900, 560, 940]}
 READS = [
-    {'id': 0, 'is_tag': True, 'price': 13.7, 'price_raw': '13,70 EUR', 'code': None, 'line': 'Водка Absolut Vodka 1л,40%', 'note': ''},
-    {'id': 1, 'is_tag': True, 'price': 8.0, 'price_raw': '8,00 EUR', 'code': None, 'line': 'Водка ... 0,5л,40%', 'note': ''},
-    {'id': 2, 'is_tag': True, 'price': 9.7, 'price_raw': '9,70 EUR', 'code': '2100028', 'line': 'Водка Danzka Red 1л,40%', 'note': ''},
+    {'id': 0, 'is_tag': True, 'price': 18.9, 'price_raw': '18,90 EUR', 'code': None, 'line': 'Водка Absolut Vodka 1л,40%', 'note': ''},
+    {'id': 1, 'is_tag': True, 'price': 7.6, 'price_raw': '7,60 EUR', 'code': None, 'line': 'Водка ... 0,5л,40%', 'note': ''},
+    {'id': 2, 'is_tag': True, 'price': 9.4, 'price_raw': '9,40 EUR', 'code': '9000003', 'line': 'Водка Danzka Red 1л,40%', 'note': ''},
     {'id': 3, 'is_tag': True, 'price': 50.0, 'price_raw': '50,00 EUR', 'code': None, 'line': 'Виски ...', 'note': ''},
     {'id': 4, 'is_tag': False, 'price': None, 'price_raw': '', 'code': None, 'line': '', 'note': 'этикетка'},
-    {'id': 5, 'is_tag': True, 'price': 11.5, 'price_raw': '11,50 EUR', 'code': None, 'line': 'Водка ... 3л, 37,5%', 'note': ''},
+    {'id': 5, 'is_tag': True, 'price': 10.4, 'price_raw': '10,40 EUR', 'code': None, 'line': 'Водка ... 3л, 37,5%', 'note': ''},
 ]
 ITEMS = {'IMG_0001': [
-    {'name': 'Absolut Vodka', 'volume': '0.5 л', 'price': 8.0, 'boxes': [BOXES[1]]},
-    {'name': 'Vodka Divine (подарочная коробка)', 'volume': None, 'price': 11.5, 'boxes': [BOXES[5]]},
+    {'name': 'Absolut Vodka', 'volume': '0.5 л', 'price': 7.6, 'boxes': [BOXES[1]]},
+    {'name': 'Vodka Divine (подарочная коробка)', 'volume': None, 'price': 10.4, 'boxes': [BOXES[5]]},
 ]}
 
 

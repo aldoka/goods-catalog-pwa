@@ -42,7 +42,7 @@ def synth_shelf(path, size=SIZE):
         x, y = 100 + i * 130, 300
         cv2.rectangle(img, (x, y), (x + 110, y + 40), (255, 255, 255), -1)
         cv2.putText(img, '15,00 EUR', (x + 12, y + 28), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (20, 20, 20), 1, cv2.LINE_AA)
-        cv2.putText(img, '2120569 40564534 ot 02.12.2026', (x + 8, y + 11), cv2.FONT_HERSHEY_SIMPLEX, 0.22, (60, 60, 60), 1,
+        cv2.putText(img, '9000004 40564534 ot 02.12.2026', (x + 8, y + 11), cv2.FONT_HERSHEY_SIMPLEX, 0.22, (60, 60, 60), 1,
                     cv2.LINE_AA)
         lines.append(('15,00 EUR', [[x + 12, y + 12], [x + 105, y + 12], [x + 105, y + 30], [x + 12, y + 30]]))
     x, y = 200, 800
@@ -78,7 +78,7 @@ def count_color(path, rgb, tol):
     ('12,00', 'partial', None), ('209.0 EUR', 'partial', None), ('0,00 EUR', 'partial', None), ('1 250,00 EUR', 'partial', None),
     ('JIM BEAM 1.00 L', 'partial', None), ('17,50%', 'partial', None),
     ("Maker's", 'no_price', None), ('IN 10,000 CASKS', 'no_price', None), ('151. 1872', 'no_price', None),
-    ('401 or 06.11.2020', 'no_price', None), ('2120509 3001449 or 29.00 2026', 'no_price', None), ('0.7L', 'no_price', None),
+    ('401 or 06.11.2020', 'no_price', None), ('9000005 3001449 or 29.00 2026', 'no_price', None), ('0.7L', 'no_price', None),
 ])
 def test_parse_price(text, status, price):
     r = po.parse_price(text)
@@ -269,7 +269,7 @@ def tags_dir(tmp_path):
         {'id': 5, 'source': 'detector+ocr', 'status': 'no_price', 'price': None, 'price_raw': '', 'score': None, 'bbox': None}]}
     json.dump(ocr, open(folder / 'ocr.json', 'w'), ensure_ascii=False)
     json.dump([
-        {'id': 0, 'is_tag': True, 'price': 15.0, 'price_raw': '15,00 EUR', 'code': '2120569', 'line': 'Виски Тест 1л, 40%', 'note': 'размыт'},
+        {'id': 0, 'is_tag': True, 'price': 15.0, 'price_raw': '15,00 EUR', 'code': '9000004', 'line': 'Виски Тест 1л, 40%', 'note': 'размыт'},
         {'id': 1, 'is_tag': True, 'price': 16.0, 'price_raw': '16,00 EUR', 'code': None, 'line': '', 'note': 'размыт'},
         {'id': 2, 'is_tag': True, 'price': 5.6, 'price_raw': '5,60 EUR', 'code': None, 'line': 'Ликер Тест 0,5л', 'note': 'повёрнут'},
         {'id': 3, 'is_tag': True, 'price': None, 'price_raw': '0 EUR', 'code': None, 'line': '', 'note': 'обрезан слева'},
@@ -282,7 +282,7 @@ def test_table_text_from_ocr_and_read(tags_dir, capsys):
     assert po.main(['--table', str(tags_dir / 'IMG_0002')]) == 0
     out = capsys.readouterr().out
     assert 'id · рамка ценника [x0,y0,x1,y1] · цена · строка названия с ценника · артикул · статус' in out
-    assert '0 · [100, 300, 160, 340] · 15,00 · Виски Тест 1л, 40% · 2120569 · ok' in out
+    assert '0 · [100, 300, 160, 340] · 15,00 · Виски Тест 1л, 40% · 9000004 · ok' in out
     assert '1 · [300, 300, 360, 340] · — · — · — · price_conflict: OCR 15,00 EUR, читатель 16,00 EUR' in out
     assert '2 · [500, 300, 560, 340] · 5,60 · Ликер Тест 0,5л · — · partial: OCR «5,.60 EUR» строку не собрал, читатель «5,60 EUR»' in out
     assert '3 · [0, 700, 60, 740] · — · — · — · partial: OCR «0 EUR» строку не собрал, читатель цены не видит' in out

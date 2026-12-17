@@ -22,7 +22,7 @@ def synth_tags(path, size=(1600, 1200), scale=0.45, n=5):
         x, y = 100 + i * 130, 300
         cv2.rectangle(img, (x, y), (x + 110, y + 40), (255, 255, 255), -1)
         cv2.putText(img, '15,00 EUR', (x + 12, y + 28), cv2.FONT_HERSHEY_SIMPLEX, scale, (20, 20, 20), 1, cv2.LINE_AA)
-        cv2.putText(img, '2120569 40564534 ot 02.12.2026', (x + 8, y + 11), cv2.FONT_HERSHEY_SIMPLEX, 0.22, (60, 60, 60), 1,
+        cv2.putText(img, '9000004 40564534 ot 02.12.2026', (x + 8, y + 11), cv2.FONT_HERSHEY_SIMPLEX, 0.22, (60, 60, 60), 1,
                     cv2.LINE_AA)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     assert cv2.imwrite(path, img)

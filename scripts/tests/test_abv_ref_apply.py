@@ -8,10 +8,10 @@ import abv_ref_apply as ar
 def catalog():
     return {'categories': [{'id': 'vodka', 'name': 'Водка'}, {'id': 'whiskey', 'name': 'Виски'}, {'id': 'rum', 'name': 'Ром'}],
             'products': [
-                {'id': 'v1', 'name': 'Absolut Vodka', 'category': 'vodka', 'volume': '1 л', 'country': '', 'price': 13.7, 'abv': 40, 'abv_src': 'tag'},
-                {'id': 'v2', 'name': 'Danzka Forty', 'category': 'vodka', 'volume': '1 л', 'country': '', 'price': 9.7},
-                {'id': 'v3', 'name': 'Canadian Club', 'category': 'whiskey', 'volume': '1 л', 'country': '', 'price': 13.6},
-                {'id': 'v4', 'name': 'Stroh 80', 'category': 'rum', 'volume': '1 л', 'country': '', 'price': 11.5},
+                {'id': 'v1', 'name': 'Absolut Vodka', 'category': 'vodka', 'volume': '1 л', 'country': '', 'price': 18.9, 'abv': 40, 'abv_src': 'tag'},
+                {'id': 'v2', 'name': 'Danzka Forty', 'category': 'vodka', 'volume': '1 л', 'country': '', 'price': 9.4},
+                {'id': 'v3', 'name': 'Canadian Club', 'category': 'whiskey', 'volume': '1 л', 'country': '', 'price': 12.3},
+                {'id': 'v4', 'name': 'Stroh 80', 'category': 'rum', 'volume': '1 л', 'country': '', 'price': 16.2},
                 {'id': 'v5', 'name': 'Old One', 'category': 'whiskey', 'volume': '1 л', 'country': 'США', 'price': 20, 'abv': 43, 'abv_src': 'ref'},
                 {'id': 'v6', 'name': 'No Source', 'category': 'whiskey', 'volume': '1 л', 'country': '', 'price': 20},
                 {'id': 'v7', 'name': 'Deleted One', 'category': 'rum', 'volume': '1 л', 'country': '', 'price': 5, 'deleted': True},
